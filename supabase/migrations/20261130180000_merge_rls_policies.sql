@@ -160,7 +160,7 @@ CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE TO au
   USING ((SELECT auth.uid()) = id)
   WITH CHECK (
     (SELECT auth.uid()) = id
-    AND role = (SELECT p.role FROM public.profiles p WHERE p.id = (SELECT auth.uid()))
+    AND role = (CASE WHEN (SELECT public.is_admin()) THEN 'admin' ELSE 'user' END)
   );
 
 -- breweries and invitations: one policy per action already; only for signed-in users now
