@@ -25,6 +25,8 @@ export interface Params {
   recipeId?: string;
   brewId?: string;
   noteId?: string;
+  /** An item of the public library, opened in the side panel */
+  itemId?: string;
 }
 
 export interface Match {
@@ -59,10 +61,15 @@ export const ROUTES: Route[] = [
   { path: '/library/recipes', view: 'recipes', lib: 'public', public: true },
   { path: '/library/recipes/:recipeId', view: 'create', lib: 'public', public: true },
   { path: '/library/ingredients', view: 'library', lib: 'public', public: true },
+  { path: '/library/ingredients/:itemId', view: 'library', lib: 'public', public: true },
   { path: '/library/mash-profiles', view: 'library_mash', public: true },
+  { path: '/library/mash-profiles/:itemId', view: 'library_mash', public: true },
   { path: '/library/styles', view: 'library_styles', lib: 'public', public: true },
+  { path: '/library/styles/:itemId', view: 'library_styles', lib: 'public', public: true },
   { path: '/library/equipment', view: 'library_equipment', public: true },
+  { path: '/library/equipment/:itemId', view: 'library_equipment', public: true },
   { path: '/library/water', view: 'library_water', public: true },
+  { path: '/library/water/:itemId', view: 'library_water', public: true },
   { path: '/import', view: 'importeren' },
   { path: '/settings', view: 'settings', public: true },
   { path: '/help', view: 'help', public: true },
@@ -70,7 +77,7 @@ export const ROUTES: Route[] = [
   { path: '/login', view: 'auth', public: true },
 ];
 
-const PARAM_KEYS: (keyof Params)[] = ['recipeId', 'brewId', 'noteId'];
+const PARAM_KEYS: (keyof Params)[] = ['recipeId', 'brewId', 'noteId', 'itemId'];
 // Ids are uuids; anything else in a URL is not an id
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -134,6 +141,9 @@ export const initialRoute = (pathname: string): Match => {
   return fromPath(fill(match.route.coldStart, match.params)) ?? { route: START, params: {} };
 };
 
-/** Whether the screen shows a recipe, brew or note that must be looked up in the data first. */
+/**
+ * Whether the screen shows a recipe, brew or note that must be looked up in the data first.
+ * A library item is not: the library screen shows, and opens the item once it is there.
+ */
 export const needsLookup = ({ route, params }: Match) =>
-  route.view !== 'flavour_lab' && givenParams(params) !== '';
+  route.view !== 'flavour_lab' && !!(params.recipeId || params.brewId || params.noteId);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, createContext, useContext, useMemo, useRef, lazy, Suspense, useDeferredValue } from 'react';
+import React, { useState, useEffect, createContext, useContext, useMemo, useRef, lazy, Suspense, useDeferredValue, useCallback } from 'react';
 const RecipeCreator = lazy(() => import('./components/RecipeCreator'));
 import Bubbles from './components/Bubbles';
 const BrewLog = lazy(() => import('./components/BrewLog'));
@@ -8,6 +8,7 @@ const Dashboard = lazy(() => import('./components/Dashboard'));
 const FlavourLab = lazy(() => import('./components/FlavourLab'));
 const TastingNotesView = lazy(() => import('./components/TastingNotesView'));
 const IngredientLibrary = lazy(() => import('./components/IngredientLibrary'));
+const PublicLibrary = lazy(() => import('./components/PublicLibrary'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ExportLanguageDialog = lazy(() => import('./components/ExportLanguageDialog'));
 import type { LibrarySection } from './components/IngredientLibrary';
@@ -186,6 +187,11 @@ const AppContent: React.FC = () => {
   // URL per screen. The recipe, brew or note of a URL (opened on a link, or reached with
   // back/forward) is looked up once the data has loaded; until then the URL is left alone.
   const [dataLoaded, setDataLoaded] = useState(false);
+  // The public library item opened in the side panel (part of the URL)
+  // Kept with its screen, so another library screen does not inherit it
+  const [libraryItem, setLibraryItem] = useState<{ view: View; id?: string }>({ view: openedOn.current.route.view, id: openedOn.current.params.itemId });
+  const libraryItemId = libraryItem.view === view ? libraryItem.id : undefined;
+  const setLibraryItemId = useCallback((id: string | undefined) => setLibraryItem({ view, id }), [view]);
   const [pendingLookup, setPendingLookup] = useState<Match | null>(needsLookup(openedOn.current) ? openedOn.current : null);
   const screenParams = useMemo<Params>(() => {
     switch (view) {
@@ -193,14 +199,17 @@ const AppContent: React.FC = () => {
       case 'log': return selectedBrewLog?.id ? { brewId: selectedBrewLog.id } : { recipeId: selectedRecipe?.id };
       case 'tasting': return { brewId: selectedBrewLog?.id, noteId: selectedBrewLog?.id ? selectedNote?.id : undefined };
       case 'flavour_lab': return { recipeId: flavourRecipeId };
+      case 'library': case 'library_styles': case 'library_mash': case 'library_equipment': case 'library_water':
+        return libraryView === 'public' || view === 'library_mash' || view === 'library_equipment' || view === 'library_water' ? { itemId: libraryItemId } : {};
       default: return {};
     }
-  }, [view, selectedRecipe?.id, selectedBrewLog?.id, selectedNote?.id, flavourRecipeId]);
+  }, [view, selectedRecipe?.id, selectedBrewLog?.id, selectedNote?.id, flavourRecipeId, libraryItemId, libraryView]);
   const handleUrlNavigate = (match: Match) => {
     const { route, params } = match;
     setView(route.view);
     if (route.lib) setLibraryView(route.lib);
     if (route.view === 'flavour_lab') setFlavourRecipeId(params.recipeId);
+    setLibraryItem({ view: route.view, id: params.itemId });
     if (route.view === 'create' && !params.recipeId) setSelectedRecipe(null);
     setPendingLookup(needsLookup(match) ? match : null);
   };
@@ -1008,6 +1017,8 @@ const AppContent: React.FC = () => {
   // in the library they only show the public library
   const publicOnlySection = librarySection === 'equipment' || librarySection === 'water' || librarySection === 'mash_profile';
   const ownViewFor: Record<'equipment' | 'water' | 'mash_profile', View> = { equipment: 'brouwinstallatie', water: 'own_water', mash_profile: 'own_mash' };
+  // Every kind of item in the public library is shown and managed the same way
+  const publicLibraryShown = !!librarySection && (publicOnlySection || libraryView === 'public');
 
   const handleSaveAndExitBrewLog = (entry: BrewLogEntry) => {
     handleUpdateBrewLog(entry);
@@ -2099,16 +2110,32 @@ const AppContent: React.FC = () => {
                   onStartRecipe={r => { setSelectedRecipe(r); setView('create'); }}
                 />
               )}
-              {publicOnlySection && (
-                <BrewingInstallationView
-                  key={view}
-                  scope="public"
-                  section={librarySection === 'equipment' ? 'equipment' : librarySection === 'water' ? 'water' : 'mash'}
-                  library={library}
-                  onUpdate={(newLib) => setLibrary(newLib)}
-                />
+              {librarySection && publicLibraryShown && (
+                <div className="space-y-6">
+                  <div className="px-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)] mb-1">{t('public_library')}</p>
+                    <h2 className="text-4xl font-black text-[var(--color-text)] font-[var(--font-display)]">{getPageTitle()}</h2>
+                    {publicOnlySection && user && (
+                      <p className="text-sm text-[var(--color-text-muted)] mt-2">
+                        {t('lib_own_under_installation')}{' '}
+                        <button type="button" onClick={() => setView(ownViewFor[librarySection as 'equipment' | 'water' | 'mash_profile'])} className="text-[var(--color-accent-dark)] underline">{t('nav_section_brewery')} → {getPageTitle()}</button>
+                      </p>
+                    )}
+                  </div>
+                  <PublicLibrary
+                    key={`${librarySection}-${libraryJump?.n ?? 0}`}
+                    section={librarySection}
+                    library={library}
+                    onReplace={setLibrary}
+                    selectedId={libraryItemId}
+                    onSelect={setLibraryItemId}
+                    dataLoaded={dataLoaded}
+                    initialQuery={libraryJump?.query}
+                    initialType={libraryJump?.type}
+                  />
+                </div>
               )}
-              {librarySection && !publicOnlySection && (
+              {librarySection && !publicLibraryShown && (
                 <div className="space-y-8">
                   <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 px-2">
                     <div>

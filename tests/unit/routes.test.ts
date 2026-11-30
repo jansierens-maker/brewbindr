@@ -9,6 +9,7 @@ const paramsFor = (path: string): Params => ({
   ...(path.includes(':recipeId') && { recipeId: ID }),
   ...(path.includes(':brewId') && { brewId: ID }),
   ...(path.includes(':noteId') && { noteId: ID2 }),
+  ...(path.includes(':itemId') && { itemId: ID2 }),
 });
 
 describe('routes', () => {
@@ -88,6 +89,8 @@ describe('routes', () => {
     expect(needsLookup(fromPath(`/brews/${ID}/tasting/${ID2}`)!)).toBe(true);
     expect(needsLookup(fromPath('/recipes/new')!)).toBe(false);
     expect(needsLookup(fromPath(`/flavour-lab/${ID}`)!)).toBe(false);
+    // A public library item opens on the library screen itself
+    expect(needsLookup(fromPath(`/library/styles/${ID}`)!)).toBe(false);
   });
 
   it('lets guests open only the public screens', () => {
@@ -96,5 +99,13 @@ describe('routes', () => {
     for (const p of ['/team', '/dashboard', '/recipes/:recipeId', '/brews/:brewId']) {
       expect(ROUTES.find(r => r.path === p)?.public, p).toBeFalsy();
     }
+  });
+
+  it('gives a public library item its own URL on the screen of its kind', () => {
+    expect(toPath('library_styles', 'public', { itemId: ID })).toBe(`/library/styles/${ID}`);
+    expect(toPath('library_water', 'public', { itemId: ID })).toBe(`/library/water/${ID}`);
+    expect(fromPath(`/library/mash-profiles/${ID}`)?.params).toEqual({ itemId: ID });
+    // The brewery's own items have no item URL
+    expect(toPath('library', 'personal', { itemId: ID })).toBe('/ingredients');
   });
 });
