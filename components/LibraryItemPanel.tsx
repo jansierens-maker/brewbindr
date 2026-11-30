@@ -86,13 +86,16 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
         </button>
       </div>
 
-      <div role="tablist" aria-label={displayName(item, lang)} className="flex gap-5 px-5 border-b border-[var(--color-border)]">
-        {tabBtn('details', t('lib_tab_details'))}
-        {tabBtn('translations', t('tr_title'))}
-      </div>
+      {/* Translations: only for who may translate (app admins) */}
+      {canEdit && (
+        <div role="tablist" aria-label={displayName(item, lang)} className="flex gap-5 px-5 border-b border-[var(--color-border)]">
+          {tabBtn('details', t('lib_tab_details'))}
+          {tabBtn('translations', t('tr_title'))}
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto p-5">
-        {tab === 'details' && (
+        {(tab === 'details' || !canEdit) && (
           <div id="lib-panel-details" role="tabpanel" aria-labelledby="lib-panel-tab-details" className="space-y-5">
             {editing ? (
               <LibraryItemForm idPrefix={`lib-edit-${item.id}`} form={form!} onChange={patch => setForm(f => (f ? { ...f, ...patch } : f))} />
@@ -136,7 +139,7 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
             )}
           </div>
         )}
-        {tab === 'translations' && (
+        {tab === 'translations' && canEdit && (
           <div id="lib-panel-translations" role="tabpanel" aria-labelledby="lib-panel-tab-translations" className="space-y-4">
             {editing ? (
               <TranslationsEditor idPrefix={`lib-tr-${item.id}`} item={form!} open onChange={patch => setForm(f => (f ? { ...f, ...patch } : f))} />
