@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, allowConsoleError } from './fixtures';
 import { type Page } from '@playwright/test';
 
 const TEST_EMAIL = process.env.TEST_USER_EMAIL!;
@@ -48,6 +48,8 @@ test.describe('Auth / Login', () => {
   });
 
   test('toont foutmelding bij verkeerde credentials', async ({ page }) => {
+    // Supabase answers a wrong password with 400, which the browser reports as an error
+    allowConsoleError(page, /status of 400/);
     await openLoginForm(page);
     await submitLogin(page, TEST_EMAIL, 'fout-wachtwoord-123!');
 

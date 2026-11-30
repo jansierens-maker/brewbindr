@@ -20,11 +20,7 @@ export default defineConfig({
     // the button) instead of silently using up the whole test timeout
     actionTimeout: 15000,
     screenshot: 'only-on-failure',
-    extraHTTPHeaders: process.env.VERCEL_AUTOMATION_BYPASS_SECRET
-      ? {
-          'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
-        }
-      : {},
+    // The Vercel protection bypass is added in e2e/fixtures.ts, only to requests to the app itself
   },
 
   projects: [

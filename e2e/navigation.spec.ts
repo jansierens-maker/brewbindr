@@ -1,29 +1,12 @@
-import { test, expect } from './fixtures';
+import { test, expect, login } from './fixtures';
 import { type Page } from '@playwright/test';
 
 // Read-only, so safe against production as well.
 const HELP_TITLE = /help & (manuals|handleidingen|manuels)/i;
 
-const TEST_EMAIL = process.env.TEST_USER_EMAIL!;
-const TEST_PASSWORD = process.env.TEST_USER_PASSWORD!;
 // Labels in en / nl / fr (see services/i18n.ts, i18n.nl.ts, i18n.fr.ts)
-const SIGN_IN = /^(sign in|aanmelden|se connecter)$/i;
-const EMAIL = /e-?mail/i;
-const PASSWORD = /password|wachtwoord|mot de passe/i;
 const EDIT_OR_VIEW = /^(edit|bewerken|modifier|view|bekijken|voir)$/i;
 const UUID = '[0-9a-f-]{36}';
-
-async function login(page: Page) {
-  await page.goto('/');
-  await page.waitForLoadState('networkidle');
-  await page.getByRole('button', { name: SIGN_IN }).first().click();
-  const form = page.locator('form');
-  await form.getByRole('textbox', { name: EMAIL }).fill(TEST_EMAIL);
-  await form.getByLabel(PASSWORD).fill(TEST_PASSWORD);
-  await form.getByRole('button', { name: SIGN_IN }).click();
-  await expect(page.getByRole('button', { name: SIGN_IN })).toHaveCount(0, { timeout: 15000 });
-  await page.waitForLoadState('networkidle');
-}
 
 async function dismissConnectionDetails(page: Page) {
   // Guests may see the 'Connection Details' modal; close it if it shows up
