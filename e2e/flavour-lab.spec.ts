@@ -4,7 +4,7 @@ import { type Page, type Dialog } from '@playwright/test';
 const TEST_EMAIL = process.env.TEST_USER_EMAIL!;
 const TEST_PASSWORD = process.env.TEST_USER_PASSWORD!;
 
-// Labels in en / nl / fr (see services/i18n.ts)
+// Labels in en / nl / fr (see services/i18n.ts, i18n.nl.ts, i18n.fr.ts)
 const SIGN_IN = /^(sign in|aanmelden|se connecter)$/i;
 const EMAIL = /e-?mail/i;
 const PASSWORD = /password|wachtwoord|mot de passe/i;

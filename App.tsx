@@ -45,7 +45,8 @@ import { findDuplicateRecipes, approvedKeys, uniqueName, privateRecipeNames, pri
 import { parseBeerXml, BeerXmlImportResult } from './services/beerXmlService';
 import { WaterRole, isSameWater, withWaterLinks } from './services/beerXmlWater';
 import { exportToBeerXml, exportLibraryToBeerXml } from './services/beerXmlExportService';
-import { translations, Language } from './services/i18n';
+import { Language, TranslationKey, Translations, loadTranslations, translate } from './services/i18n';
+import { rememberLanguage } from './services/languagePreload';
 import { supabaseService, onReadHealth } from './services/supabaseService';
 import { breweryService } from './services/breweryService';
 import { supabase } from './services/supabaseClient';
@@ -56,7 +57,7 @@ type ImportStatus = 'idle' | 'fetching' | 'parsing' | 'resolving';
 interface LanguageContextType {
   lang: Language;
   setLang: (lang: Language) => void;
-  t: (key: keyof typeof translations['en']) => string;
+  t: (key: TranslationKey) => string;
 }
 
 export const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
@@ -291,9 +292,18 @@ const AppContent: React.FC = () => {
     updatePreferences({ language: l });
   };
 
-  const t = (key: keyof typeof translations['en']): string => {
-    return translations[lang][key] || translations['en'][key] || key;
-  };
+  // Dutch and French are loaded when chosen; until then the previous language (or English) shows
+  const [texts, setTexts] = useState<Translations | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    rememberLanguage(lang);
+    loadTranslations(lang)
+      .then(loaded => { if (!cancelled) setTexts(loaded); })
+      .catch(err => console.error('Loading translations failed:', err?.message));
+    return () => { cancelled = true; };
+  }, [lang]);
+
+  const t = (key: TranslationKey): string => translate(texts, key);
   const recipeChips: FilterChip[] = [
     ...(recipeFilters.style ? [{ key: 'style', label: `${t('style_label')}: ${recipeFilters.style}`, onRemove: () => setRecipeFilters(f => ({ ...f, style: undefined })) }] : []),
     ...(recipeFilters.abvMin !== undefined || recipeFilters.abvMax !== undefined

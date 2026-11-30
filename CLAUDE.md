@@ -43,4 +43,4 @@
   - Input Hardening: Enforce `maxLength` attributes on all user inputs to prevent oversized payloads.
 - **Performance:** Screens are loaded on demand with `React.lazy` (see the imports at the top of `App.tsx`) and rendered inside `<Suspense>`. Add new screens the same way; keep large, rarely used data (like the setup SQL) out of the main bundle with a dynamic `import()`.
 - **State Management:** Use React hooks (`useState`, `useMemo`, `useCallback`). Memoize expensive calculations or objects (like `GeminiService` instances).
-- **Internationalization:** Use `services/i18n.ts` for all user-facing strings (supports 'en', 'nl', 'fr').
+- **Internationalization:** Use `services/i18n.ts` for all user-facing strings (supports 'en', 'nl', 'fr'). English lives in `services/i18n.ts`; Dutch and French in `services/i18n.nl.ts` and `services/i18n.fr.ts`, loaded only when chosen. Add every key to all three (a unit test checks this).

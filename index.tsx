@@ -4,9 +4,12 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import './index.css';
 import { captureInstallPrompt } from './services/installPrompt';
+import { preloadLanguage } from './services/languagePreload';
 
 // Before the first render: the install prompt can come early
 captureInstallPrompt();
+// Dutch and French are separate chunks: start fetching the likely one now
+preloadLanguage();
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
