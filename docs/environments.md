@@ -38,6 +38,6 @@ into the brewery of *target_email* in staging (that account must exist there). I
 
 ## Notes
 
-- Staging can run ahead of `main`: migrations of open PRs are applied there as soon as their tests pass. A PR that is closed without merging leaves its migration on staging; migrations are idempotent, so this is usually harmless.
+- Staging can run ahead of `main`: migrations of open PRs are applied there as soon as their tests pass. A PR that is closed without merging leaves its migration on staging; migrations are idempotent, so this is usually harmless. Before each push to staging, the workflow forgets the versions in staging's migration history that the branch does not have (`scripts/staging-forget-foreign-migrations.sh`), so `db push` does not refuse; the other PR's next run applies them again.
 - Reset staging when it drifts: Supabase → brewbindr-staging → Database → reset (or delete and recreate the project, update `STAGING_PROJECT_ID` in `.github/workflows/database.yml`, the `STAGING_DB_URL` secret and the Vercel Preview variables), then re-run the Database workflow (*Run workflow*) or push to a PR.
 - Free plan: a project with no activity for a week is paused. The E2E runs on previews keep staging active; when it is paused, restore it in the dashboard.

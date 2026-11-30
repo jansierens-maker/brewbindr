@@ -67,7 +67,9 @@ jobs:
         if: env.STAGING_DB_URL != ''
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: supabase db push --remote="$STAGING_DB_URL" --yes
+        run: |
+          scripts/staging-forget-foreign-migrations.sh
+          supabase db push --remote="$STAGING_DB_URL" --yes
 
       - name: What would change on production (dry run)
         if: env.SUPABASE_ACCESS_TOKEN != '' && env.SUPABASE_DB_PASSWORD != ''
@@ -95,7 +97,9 @@ jobs:
 
       - name: Apply new migrations
         if: env.STAGING_DB_URL != ''
-        run: supabase db push --remote="$STAGING_DB_URL" --yes
+        run: |
+          scripts/staging-forget-foreign-migrations.sh
+          supabase db push --remote="$STAGING_DB_URL" --yes
 
   deploy:
     name: Apply migrations to production
