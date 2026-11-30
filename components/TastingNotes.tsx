@@ -3,7 +3,7 @@ import { BrewLogEntry, Photo, PhotoColourEstimate, Recipe, TastingNote } from '.
 import { GeminiService } from '../services/geminiService';
 import { useTranslation } from '../App';
 import { ageAtTasting, ageLabel, formatDate } from '../services/tasting';
-import { calculateRecipeStats, ebcToSrm, formatBrewNumber, getSRMColor, srmToEbc } from '../services/calculations';
+import { calculateRecipeStats, ebcToSrm, getSRMColor, srmToEbc } from '../services/calculations';
 import { useUser } from '../services/userContext';
 import { photoService } from '../services/photoService';
 import { estimateSummary, PHOTOS_PER_ITEM } from '../services/photos';
@@ -87,7 +87,11 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
     if (recipe.target?.color !== undefined) return recipe.target.color;
     try { return calculateRecipeStats(recipe).color; } catch { return undefined; }
   }, [recipe]);
-  const colourText = (ebc: number) => formatBrewNumber(ebcToSrm(ebc), 'color', lang, preferences) + ' ' + preferences.colorScale.toUpperCase();
+  const colourText = (ebc: number) => {
+    const ebcScale = preferences.colorScale === 'ebc';
+    const value = ebcScale ? Math.round(ebc) : Math.round(ebcToSrm(ebc) * 10) / 10;
+    return `${value.toLocaleString(lang === 'en' ? 'en-US' : lang === 'fr' ? 'fr-FR' : 'nl-NL')} ${ebcScale ? 'EBC' : 'SRM'}`;
+  };
 
   const estimate = async (draft: PhotoDraft) => {
     setEstimating(draft.key);
