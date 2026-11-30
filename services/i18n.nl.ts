@@ -1282,6 +1282,15 @@ const nl: Translations = {
   photos_kind_label: "Etiketten",
   photos_kind_ingredient: "Ingrediënten",
   photo_limit_label: "Fotolimiet",
+  label_title: "Etiket",
+  label_own_brew: "Eigen etiket voor dit brouwsel",
+  label_from_recipe: "Etiket van het recept",
+  label_none_recipe: "Nog geen etiket. Voeg een foto of ontwerp van het etiket toe; het verschijnt in de receptenlijst en in de afdruk.",
+  label_none_brew: "Geen etiket. Voeg er een toe voor dit brouwsel, of geef het recept een etiket.",
+  label_replace: "Vervangen",
+  label_use_recipe: "Etiket van het recept gebruiken",
+  label_remove_confirm: "Dit etiket verwijderen?",
+  photo_saving: "Bewaren…",
 };
 
 export default nl;

@@ -11,6 +11,7 @@ import ScaleSuggestionBanner from './ScaleSuggestionBanner';
 import { scaleRecipe, suggestScale } from '../services/scaling';
 import WaterChemistryCard from './WaterChemistryCard';
 import { LifecyclePanel } from './RecipeLifecycle';
+import LabelCard from './LabelCard';
 import EfficiencyBanner from './EfficiencyBanner';
 import TargetGravityInput from './TargetGravityInput';
 import Combobox from './Combobox';
@@ -30,11 +31,13 @@ interface RecipeCreatorProps {
   storedRecipe?: Recipe;
   onChangeStage?: (recipeId: string, to: RecipeStage, note?: string) => Promise<boolean>;
   nameOf?: (userId: string) => string;
+  /** After the recipe's label changed (the recipe list shows it) */
+  onLabelChanged?: () => void;
   initialRecipe?: Recipe;
   library: LibraryIngredient[];
 }
 
-const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic, onDelete, onCopy, onOpenFlavourLab, storedRecipe, onChangeStage, nameOf, initialRecipe, library }) => {
+const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic, onDelete, onCopy, onOpenFlavourLab, storedRecipe, onChangeStage, nameOf, onLabelChanged, initialRecipe, library }) => {
   const { t, lang } = useTranslation();
   const { preferences, user, profile, breweryRole, isAdmin } = useUser();
   const gravityUnit = preferences.gravityUnit ?? 'sg';
@@ -798,6 +801,11 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
             maxLength={2000}
           />
         </div>
+
+        {/* The label: saved at once, so only for a recipe that is stored in this brewery */}
+        {storedRecipe?.id && user?.id && profile?.brewery_id && storedRecipe.brewery_id === profile.brewery_id && (
+          <LabelCard breweryId={profile.brewery_id} targetType="recipe" targetId={storedRecipe.id} canEdit={canEdit} onChanged={onLabelChanged} />
+        )}
 
         <div className="flex flex-col gap-4">
           <div className="flex gap-4">

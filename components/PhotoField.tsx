@@ -156,25 +156,7 @@ export const PhotoField: React.FC<PhotoFieldProps> = ({ id, label, drafts, onCha
   );
 };
 
-/** Thumbnails of the photos of many items at once, for lists; keyed by item id */
-export const useItemPhotos = (targetType: PhotoTargetType, ids: string[], enabled: boolean, version = 0) => {
-  const key = useMemo(() => [...ids].sort().join(','), [ids]);
-  const [state, setState] = useState<{ photos: Record<string, Photo[]>; urls: Record<string, string> }>({ photos: {}, urls: {} });
-  useEffect(() => {
-    if (!enabled || !key) return;
-    let live = true;
-    (async () => {
-      const list = await photoService.list(targetType, key.split(','));
-      const urls = await photoService.urls(list, true);
-      if (!live) return;
-      const photos: Record<string, Photo[]> = {};
-      list.forEach(p => { (photos[p.target_id] ||= []).push(p); });
-      setState({ photos, urls });
-    })();
-    return () => { live = false; };
-  }, [targetType, key, enabled, version]);
-  return state;
-};
+export { useItemPhotos } from '../services/useItemPhotos';
 
 /** A row of small thumbnails that open full size */
 export const PhotoStrip: React.FC<{ photos: Photo[]; urls: Record<string, string> }> = ({ photos, urls }) => {
