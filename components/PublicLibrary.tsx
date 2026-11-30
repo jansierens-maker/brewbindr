@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
 import type { LibraryIngredient, LibraryReview } from '../types';
@@ -12,6 +12,8 @@ import {
   SECTION_TYPES, TYPE_LABEL, completeIn, groupField, groupValues, libraryItemMatches, mergeSubmission, sortLibraryItems, valueField,
   type LibraryFilters, type LibraryItemType, type LibrarySection, type LibrarySort,
 } from '../services/libraryTypes';
+import { exportLibraryToBeerXml } from '../services/beerXmlExportService';
+import { libraryToJson, parseLibraryJson, planLibraryImport, type ImportPlan } from '../services/libraryTransfer';
 import ListToolbar, { FilterChip, FilterRange, FilterSelect, rangeText } from './ListToolbar';
 import LibraryItemPanel from './LibraryItemPanel';
 import SubmissionPanel from './SubmissionPanel';
@@ -36,6 +38,8 @@ interface Props {
   onReviewed?: () => void;
   /** Open on the submissions (from the admin overview) */
   initialMode?: 'published' | 'submitted';
+  /** App admin: translate these items with the translation tool under Admin */
+  onTranslate?: (ids: string[]) => void;
 }
 
 type Mode = 'published' | 'submitted';
@@ -46,7 +50,7 @@ type Mode = 'published' | 'submitted';
  * panel to read an item and, for the app admin, to edit, unpublish or delete it. What
  * differs per type comes from services/libraryTypes.
  */
-const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedId, onSelect, dataLoaded, initialQuery = '', initialType, submissions = [], onReviewed, initialMode = 'published' }) => {
+const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedId, onSelect, dataLoaded, initialQuery = '', initialType, submissions = [], onReviewed, initialMode = 'published', onTranslate }) => {
   const { t, lang } = useTranslation();
   const { user, profile, breweryRole, isAdmin, preferences } = useUser();
   const canAdd = !!user && canManageLibrary({ breweryRole, isAdmin });
@@ -66,6 +70,12 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
   const [sort, setSort] = useState<LibrarySort>('name');
   const [picked, setPicked] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
+  // A new public item (app admin), shown in the panel until it is saved
+  const [draft, setDraft] = useState<LibraryIngredient | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [importPlan, setImportPlan] = useState<(ImportPlan & { skipped: number }) | null>(null);
+  const [importing, setImporting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   // An item of the URL that is not (or no longer) public: close the panel
   useEffect(() => {
@@ -107,6 +117,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
     setFilters(f => ({ untranslated: f.untranslated }));
     setSort('name');
     setPicked([]);
+    setDraft(null);
     if (selectedId) onSelect(undefined);
   };
   const setF = (patch: Partial<LibraryFilters>) => setFilters(f => ({ ...f, ...patch }));
@@ -178,8 +189,64 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
     if (library.some(i => i.id !== item.id && i.type === item.type && i.status === 'approved' && nameKey(i.name) === nameKey(item.name))) return t('public_name_taken');
     const result = await supabaseService.saveLibraryIngredient(item, item.user_id || user.id, item.brewery_id ?? undefined);
     if (result?.error) return isUniqueViolation(result.error) ? t('public_name_taken') : `${t('save_failed')}: ${result.error.message}`;
-    onReplace(library.map(i => (i.id === item.id ? item : i)));
+    onReplace(library.some(i => i.id === item.id) ? library.map(i => (i.id === item.id ? item : i)) : [...library, item]);
+    if (draft?.id === item.id) { setDraft(null); onSelect(item.id); }
     return null;
+  };
+
+  // ---- New items, export and import ----
+
+  const startNew = () => {
+    if (!isAdmin || !user?.id) return;
+    if (selectedId) onSelect(undefined);
+    setDraft({
+      id: crypto.randomUUID(), type, name: '', status: 'approved', user_id: user.id,
+      ...(type === 'mash_profile' ? { steps: [{ name: t('infusion'), type: 'infusion' as const, temperature: 67, duration: 60 }] } : {}),
+      ...(type === 'water' ? { water_kind: 'base' as const } : {}),
+    });
+  };
+
+  const download = (content: string, kind: 'json' | 'xml') => {
+    const blob = new Blob([content], { type: kind === 'json' ? 'application/json' : 'text/xml' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `brewbindr-${type}-${new Date().toISOString().slice(0, 10)}.${kind}`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  };
+  /** The selection, else what the list shows */
+  const exportItems = () => (picked.length ? library.filter(i => picked.includes(i.id)) : shown);
+  const exportAs = (kind: 'json' | 'xml') => {
+    setExportOpen(false);
+    const items = exportItems();
+    // BeerXML is read best by other programs with the English names
+    download(kind === 'json' ? libraryToJson(items) : exportLibraryToBeerXml(items, { lang: 'en' }), kind);
+  };
+
+  const readImport = async (file: File) => {
+    const parsed = parseLibraryJson(await file.text());
+    if (parsed.error) { show(t(parsed.error === 'too_many' ? 'lib_import_too_many' : 'lib_import_invalid')); return; }
+    // Only the kinds of item of this screen
+    const mine = parsed.items.filter(i => types.includes(i.type as LibraryItemType));
+    setImportPlan({ ...planLibraryImport(mine, library), skipped: parsed.skipped + parsed.items.length - mine.length });
+  };
+
+  const applyImport = async () => {
+    if (!importPlan || !isAdmin || !user?.id) return;
+    setImporting(true);
+    let next = library;
+    let done = 0;
+    for (const item of [...importPlan.update, ...importPlan.create]) {
+      const result = await supabaseService.saveLibraryIngredient(item, item.user_id || user.id, item.brewery_id ?? undefined);
+      if (result?.error) { show(`${t('save_failed')}: ${displayName(item, lang)}: ${result.error.message}`); break; }
+      const saved = { ...item, user_id: item.user_id || user.id };
+      next = next.some(i => i.id === item.id) ? next.map(i => (i.id === item.id ? saved : i)) : [...next, saved];
+      done++;
+    }
+    onReplace(next);
+    setImporting(false);
+    setImportPlan(null);
+    show(t('lib_import_done').replace('{n}', String(done)));
   };
 
   // ---- Reviewing submissions (app admin) ----
@@ -304,19 +371,60 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
           {t('lib_items_count').replace('{n}', String(shown.length))}{shown.length !== ofType.length ? ` / ${ofType.length}` : ''}
         </p>
         {notice && <p role="status" className="text-xs font-bold text-[var(--color-accent-dark)]">{notice}</p>}
+        {mode === 'published' && (
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <div className="relative">
+              <button type="button" className={barBtn} aria-expanded={exportOpen} aria-haspopup="menu" onClick={() => setExportOpen(o => !o)}>
+                <i className="fas fa-download mr-1.5" aria-hidden="true"></i>{t(picked.length ? 'lib_export_selection' : 'lib_export')}
+              </button>
+              {exportOpen && (
+                <div role="menu" className="absolute right-0 top-10 w-48 p-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] shadow-[var(--shadow)] z-20">
+                  <button type="button" role="menuitem" onClick={() => exportAs('json')} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]">{t('lib_export_json')}</button>
+                  <button type="button" role="menuitem" onClick={() => exportAs('xml')} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]">{t('lib_export_beerxml')}</button>
+                </div>
+              )}
+            </div>
+            {isAdmin && (
+              <>
+                <label htmlFor={`public_import_${section}`} className={`${barBtn} cursor-pointer`}>
+                  <i className="fas fa-upload mr-1.5" aria-hidden="true"></i>{t('lib_import')}
+                </label>
+                <input ref={fileRef} id={`public_import_${section}`} name="public_import" type="file" accept=".json,application/json" className="sr-only"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) readImport(f); e.target.value = ''; }} />
+                <button type="button" onClick={startNew} className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--color-text)] text-white text-[11px] font-black uppercase tracking-widest hover:opacity-90">
+                  <i className="fas fa-plus mr-1.5" aria-hidden="true"></i>{t('new_btn')}
+                </button>
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {importPlan && (
+        <div role="region" aria-label={t('lib_import')} className="flex flex-wrap items-center gap-3 p-3 rounded-[var(--radius-sm)] border border-[var(--color-accent)] bg-[var(--color-accent-light)] text-sm">
+          <span className="font-bold text-[var(--color-text)]">
+            {t('lib_import_plan').replace('{new}', String(importPlan.create.length)).replace('{changed}', String(importPlan.update.length)).replace('{same}', String(importPlan.unchanged))}
+            {importPlan.skipped > 0 && <span className="font-normal text-[var(--color-text-muted)]"> {t('lib_import_skipped').replace('{n}', String(importPlan.skipped))}</span>}
+          </span>
+          <span className="flex-1" />
+          <button type="button" className={barBtn} disabled={importing} onClick={() => setImportPlan(null)}>{t('cancel_btn')}</button>
+          <button type="button" disabled={importing || importPlan.create.length + importPlan.update.length === 0} onClick={applyImport}
+            className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[var(--color-accent)] text-white text-[11px] font-black uppercase tracking-widest disabled:opacity-50">{t('lib_import_apply')}</button>
+        </div>
+      )}
 
       {selecting && picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-accent)] bg-[var(--color-accent-light)]">
           <span className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text)] mr-1">{picked.length} {t('selected')}</span>
           {canAdd && <button type="button" className={barBtn} onClick={() => addToBrewery(pickedItems)}><i className="fas fa-plus mr-1.5" aria-hidden="true"></i>{t('lib_add_to_brewery')}</button>}
+          {isAdmin && onTranslate && <button type="button" className={barBtn} onClick={() => onTranslate(picked)}><i className="fas fa-language mr-1.5" aria-hidden="true"></i>{t('lib_translate_selection')}</button>}
           {isAdmin && <button type="button" className={barBtn} onClick={() => unpublish(pickedItems)}><i className="fas fa-eye-slash mr-1.5" aria-hidden="true"></i>{t('admin_unpublish')}</button>}
           <button type="button" onClick={() => setPicked([])} aria-label={t('clear_selection')} title={t('clear_selection')}
             className="ml-auto w-8 h-8 rounded-full hover:bg-black/10 flex items-center justify-center text-[var(--color-text-muted)]"><i className="fas fa-times text-xs" aria-hidden="true"></i></button>
         </div>
       )}
 
-      <div className={`grid gap-4 items-start ${selectedItem ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]' : ''}`}>
+      <div className={`grid gap-4 items-start ${selectedItem || draft ? 'lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]' : ''}`}>
         <div className="rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-bg)] shadow-[var(--shadow-sm)] overflow-hidden">
           {shown.length === 0 ? (
             <p className="py-16 text-center text-sm font-medium text-[var(--color-text-xmuted)]">{t('lib_no_items')}</p>
@@ -376,6 +484,20 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
             onApprove={approve}
             onMerge={merge}
             onReject={reject}
+          />
+        )}
+        {draft && !selectedItem && (
+          <LibraryItemPanel
+            key={draft.id}
+            item={draft}
+            isNew
+            canEdit={isAdmin}
+            canAdd={false}
+            onClose={() => setDraft(null)}
+            onSave={save}
+            onAdd={() => undefined}
+            onUnpublish={() => undefined}
+            onDelete={() => undefined}
           />
         )}
         {selectedItem && !selectedSubmission && (

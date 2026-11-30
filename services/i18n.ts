@@ -1219,6 +1219,20 @@ export const en = {
   lib_review_open: "Review",
   lib_review_note_rejected: "Not published in the public library",
   lib_review_note_merged: "Added to {name} in the public library",
+  lib_export: "Export",
+  lib_export_selection: "Export selection",
+  lib_export_json: "JSON (with translations)",
+  lib_export_beerxml: "BeerXML",
+  lib_import: "Import",
+  lib_import_invalid: "This is not a BrewBindr library file.",
+  lib_import_too_many: "Too many items in this file (at most 2000).",
+  lib_import_plan: "{new} new, {changed} updated, {same} unchanged.",
+  lib_import_skipped: "{n} skipped (other kind or no name).",
+  lib_import_apply: "Apply",
+  lib_import_done: "{n} items saved.",
+  lib_translate_selection: "Translate selection",
+  tra_only_selection: "Only the {n} items chosen in the public library.",
+  tra_show_all: "Show all",
 };
 
 export type TranslationKey = keyof typeof en;

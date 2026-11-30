@@ -25,6 +25,9 @@ interface AdminViewProps {
   /** For translating the public library */
   library?: LibraryIngredient[];
   onSaveTranslations?: (items: LibraryIngredient[]) => Promise<string[]>;
+  /** Translate only these public items (chosen in the public library) */
+  translateIds?: string[];
+  onClearTranslateIds?: () => void;
 }
 
 const AdminView: React.FC<AdminViewProps> = ({ 
@@ -37,7 +40,9 @@ const AdminView: React.FC<AdminViewProps> = ({
   onReject,
   onResync,
   library = [],
-  onSaveTranslations
+  onSaveTranslations,
+  translateIds,
+  onClearTranslateIds,
 }) => {
   const { t } = useTranslation();
   const { isAdmin } = useUser();
@@ -120,7 +125,7 @@ const AdminView: React.FC<AdminViewProps> = ({
 
       {isAdmin && <AdminBreweries />}
 
-      {isAdmin && onSaveTranslations && <AdminTranslations library={library} onSave={onSaveTranslations} />}
+      {isAdmin && onSaveTranslations && <AdminTranslations library={library} onSave={onSaveTranslations} onlyIds={translateIds} onClearOnly={onClearTranslateIds} />}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
         {/* Management Tools */}

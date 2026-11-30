@@ -1215,6 +1215,20 @@ const nl: Translations = {
   lib_review_open: "Beoordelen",
   lib_review_note_rejected: "Niet gepubliceerd in de publieke bibliotheek",
   lib_review_note_merged: "Toegevoegd aan {name} in de publieke bibliotheek",
+  lib_export: "Exporteren",
+  lib_export_selection: "Selectie exporteren",
+  lib_export_json: "JSON (met vertalingen)",
+  lib_export_beerxml: "BeerXML",
+  lib_import: "Importeren",
+  lib_import_invalid: "Dit is geen BrewBindr-bibliotheekbestand.",
+  lib_import_too_many: "Te veel items in dit bestand (hoogstens 2000).",
+  lib_import_plan: "{new} nieuw, {changed} bijgewerkt, {same} ongewijzigd.",
+  lib_import_skipped: "{n} overgeslagen (andere soort of geen naam).",
+  lib_import_apply: "Toepassen",
+  lib_import_done: "{n} items opgeslagen.",
+  lib_translate_selection: "Selectie vertalen",
+  tra_only_selection: "Alleen de {n} items die je in de publieke bibliotheek koos.",
+  tra_show_all: "Alles tonen",
 };
 
 export default nl;
