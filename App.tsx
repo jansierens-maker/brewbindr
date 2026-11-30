@@ -159,7 +159,6 @@ const AppContent: React.FC = () => {
   
   const [xmlUrl, setXmlUrl] = useState('');
   const [showFallbackModal, setShowFallbackModal] = useState(false);
-  const [allowLocalStorage, setAllowLocalStorage] = useState(true);
   const [importStatus, setImportStatus] = useState<ImportStatus | 'complete'>('idle');
   const [libraryView, setLibraryView] = useState<'personal' | 'public'>(openedOn.current.route.lib ?? 'personal');
   const [importQueue, setImportQueue] = useState<ImportItem[]>([]);
@@ -170,7 +169,6 @@ const AppContent: React.FC = () => {
   const [showDemoModal, setShowDemoModal] = useState(false);
   const [selectedDemoIds, setSelectedDemoIds] = useState<string[]>([]);
   const [pendingSubmissions, setPendingSubmissions] = useState<any[]>([]);
-  const [showBrewableOnly, setShowBrewableOnly] = useState(false);
   const [recipeTab, setRecipeTab] = useState<'all' | 'brewable'>('all');
   // Lifecycle filter of the brewery's recipes: the active stages, one stage, or the archive
   const [stageFilter, setStageFilter] = useState<'active' | 'archived' | RecipeStage>('active');

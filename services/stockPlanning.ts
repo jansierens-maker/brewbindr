@@ -146,7 +146,6 @@ export const shoppingList = (own: LibraryIngredient[], recipes: Recipe[], lang: 
       const pool = items.filter(i => i.type === u.type);
       const item = (u.libraryId ? pool.find(i => i.id === u.libraryId) : undefined) ?? findByName(pool, u.name);
       if (item) {
-        const unit = item.stock?.unit || defaultUnit(item.type);
         const value = toStockUnit(u.value, u.unit, item) ?? (item.type === 'culture' ? 1 : undefined);
         if (value === undefined) continue;
         const e = need.get(item.id) ?? { item, required: 0, reasons: [] };

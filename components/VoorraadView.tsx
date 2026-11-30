@@ -5,7 +5,6 @@ import ShoppingListDialog from './ShoppingListDialog';
 import { matchesQuery, ingredientSearchText } from '../services/search';
 import { displayName } from '../services/itemI18n';
 import { useTranslation } from '../App';
-import { useUser } from '../services/userContext';
 import { LibraryIngredient, Recipe } from '../types';
 import { GlassIndicator, MiniGlassBar } from './GlassIndicator';
 import StockBox from './StockBox';

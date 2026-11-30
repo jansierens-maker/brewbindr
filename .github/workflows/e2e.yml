@@ -13,6 +13,10 @@ on:
         description: 'URL to test (e.g. a Vercel preview URL)'
         required: true
 
+# Read-only GITHUB_TOKEN: these jobs only check out code (CodeQL actions/missing-workflow-permissions)
+permissions:
+  contents: read
+
 jobs:
   e2e:
     name: Playwright E2E

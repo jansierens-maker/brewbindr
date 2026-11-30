@@ -14,17 +14,6 @@ import { supabaseService } from '../services/supabaseService';
 import { formatStockAmount } from '../services/calculations';
 import { findDuplicateIngredients, uniqueName, privateLibraryNames, findPrivateIngredient, nameKey } from '../services/duplicates';
 
-const TABLE_MAP: Record<string, string> = {
-  'fermentable': 'fermentables',
-  'hop': 'hops',
-  'culture': 'cultures',
-  'style': 'styles',
-  'misc': 'miscs',
-  'mash_profile': 'mash_profiles',
-  'equipment': 'equipment',
-  'water': 'waters'
-};
-
 /** Library screen: ingredients (malt, hops, yeast, other), or one kind of item */
 export type LibrarySection = 'ingredients' | 'mash_profile' | 'style' | 'equipment' | 'water';
 

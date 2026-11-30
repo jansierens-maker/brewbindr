@@ -38,7 +38,7 @@ export default async function handler(req: any, res: any) {
   }
 
   // Strict type validation for recipe to prevent malformed or unexpected data
-  if (typeof recipe !== 'object' || Array.isArray(recipe) || recipe === null) {
+  if (typeof recipe !== 'object' || Array.isArray(recipe)) {
     return res.status(400).json({ error: 'Invalid recipe: Recipe data must be a valid object.' });
   }
 

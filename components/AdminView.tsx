@@ -36,7 +36,7 @@ const AdminView: React.FC<AdminViewProps> = ({
   onSaveTranslations
 }) => {
   const { t } = useTranslation();
-  const { isAdmin, user } = useUser();
+  const { isAdmin } = useUser();
 
   return (
     <div className="space-y-12 animate-in fade-in duration-500">
