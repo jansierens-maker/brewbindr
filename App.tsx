@@ -7,11 +7,12 @@ const BrewLogView = lazy(() => import('./components/BrewLogView'));
 const Dashboard = lazy(() => import('./components/Dashboard'));
 const FlavourLab = lazy(() => import('./components/FlavourLab'));
 const TastingNotesView = lazy(() => import('./components/TastingNotesView'));
-const IngredientLibrary = lazy(() => import('./components/IngredientLibrary'));
+const OwnLibrary = lazy(() => import('./components/OwnLibrary'));
 const PublicLibrary = lazy(() => import('./components/PublicLibrary'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ExportLanguageDialog = lazy(() => import('./components/ExportLanguageDialog'));
-import type { LibrarySection } from './components/IngredientLibrary';
+import type { LibrarySection } from './services/libraryTypes';
+import type { OwnSection } from './components/OwnLibrary';
 const PrintView = lazy(() => import('./components/PrintView'));
 const AdminView = lazy(() => import('./components/AdminView'));
 const ImportView = lazy(() => import('./components/ImportView'));
@@ -200,7 +201,8 @@ const AppContent: React.FC = () => {
       case 'tasting': return { brewId: selectedBrewLog?.id, noteId: selectedBrewLog?.id ? selectedNote?.id : undefined };
       case 'flavour_lab': return { recipeId: flavourRecipeId };
       case 'library': case 'library_styles': case 'library_mash': case 'library_equipment': case 'library_water':
-        return libraryView === 'public' || view === 'library_mash' || view === 'library_equipment' || view === 'library_water' ? { itemId: libraryItemId } : {};
+      case 'own_mash': case 'own_water':
+        return { itemId: libraryItemId };
       default: return {};
     }
   }, [view, selectedRecipe?.id, selectedBrewLog?.id, selectedNote?.id, flavourRecipeId, libraryItemId, libraryView]);
@@ -530,7 +532,7 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // The search from Ctrl+K applies once: leaving the library forgets it
-  useEffect(() => { if (!['library', 'library_styles', 'library_mash', 'library_equipment', 'library_water'].includes(view)) setLibraryJump(null); }, [view]);
+  useEffect(() => { if (!['library', 'library_styles', 'library_mash', 'library_equipment', 'library_water', 'own_mash', 'own_water'].includes(view)) setLibraryJump(null); }, [view]);
   const isOwnItem = (i: { status?: string; user_id?: string; brewery_id?: string }) =>
     !!user && i.status !== 'approved' && ((!!profile?.brewery_id && i.brewery_id === profile.brewery_id) || i.user_id === user.id);
   const openFromSearch = {
@@ -543,10 +545,16 @@ const AppContent: React.FC = () => {
       if (brewManager && recipe) { setSelectedBrewLog(log); setSelectedRecipe(recipe); setView('log'); }
       else setView('brouwlogboek');
     },
+    // Library items open in the panel of their screen (#232); own installations are tiles
     ingredient: (item: LibraryIngredient) => {
-      setLibraryView(isOwnItem(item) ? 'personal' : 'public');
-      setLibraryJump({ query: item.name, type: item.type, n: Date.now() });
-      setView(item.type === 'style' ? 'library_styles' : 'library');
+      const own = isOwnItem(item);
+      const target: View = own
+        ? ({ style: 'library_styles', mash_profile: 'own_mash', water: 'own_water', equipment: 'brouwinstallatie' } as Record<string, View>)[item.type] ?? 'library'
+        : ({ style: 'library_styles', mash_profile: 'library_mash', water: 'library_water', equipment: 'library_equipment' } as Record<string, View>)[item.type] ?? 'library';
+      setLibraryView(own ? 'personal' : 'public');
+      setLibraryJump({ query: '', type: item.type, n: Date.now() });
+      setLibraryItem({ view: target, id: target === 'brouwinstallatie' ? undefined : item.id });
+      setView(target);
     },
   };
   const libraryManager = canManageLibrary({ isAdmin, breweryRole: profile?.brewery_role ?? null });
@@ -1019,6 +1027,9 @@ const AppContent: React.FC = () => {
   const ownViewFor: Record<'equipment' | 'water' | 'mash_profile', View> = { equipment: 'brouwinstallatie', water: 'own_water', mash_profile: 'own_mash' };
   // Every kind of item in the public library is shown and managed the same way
   const publicLibraryShown = !!librarySection && (publicOnlySection || libraryView === 'public');
+  // The brewery's own items, on the same pattern (#232); installations keep their own screen
+  const ownSection: OwnSection | undefined = view === 'own_mash' ? 'mash_profile' : view === 'own_water' ? 'water'
+    : librarySection && !publicLibraryShown ? librarySection as OwnSection : undefined;
 
   const handleSaveAndExitBrewLog = (entry: BrewLogEntry) => {
     handleUpdateBrewLog(entry);
@@ -2154,50 +2165,25 @@ const AppContent: React.FC = () => {
                   />
                 </div>
               )}
-              {librarySection && !publicLibraryShown && (
-                <div className="space-y-8">
-                  <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 px-2">
-                    <div>
-                      <p className="text-[10px] font-black uppercase tracking-widest text-stone-400 mb-1">{publicOnlySection || libraryView === 'public' ? t('public_library') : t('nav_section_brewery')}</p>
-                      <h2 className="text-4xl font-black text-stone-900">{getPageTitle()}</h2>
-                      {publicOnlySection && (
-                        <p className="text-sm text-stone-500 mt-2">
-                          {t('lib_own_under_installation')}{' '}
-                          {user && <button type="button" onClick={() => setView(ownViewFor[librarySection as 'equipment' | 'water' | 'mash_profile'])} className="text-amber-600 underline hover:text-amber-700">{t('nav_section_brewery')} → {getPageTitle()}</button>}
-                        </p>
-                      )}
-                    </div>
+              {ownSection && user && (
+                <div className="space-y-6">
+                  <div className="px-2">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)] mb-1">{t('nav_section_brewery')}</p>
+                    <h2 className="text-4xl font-black text-[var(--color-text)] font-[var(--font-display)]">{getPageTitle()}</h2>
                   </div>
-                <IngredientLibrary
-                  key={`${librarySection}-${libraryJump?.n ?? 0}`}
-                  initialQuery={libraryJump?.query}
-                  initialType={libraryJump?.type}
-                  section={librarySection}
-                  ingredients={library}
-                  libraryView={publicOnlySection ? 'public' : libraryView}
-                  recipes={recipes.filter(r => r.status !== 'approved' && (!r.brewery_id || r.brewery_id === profile?.brewery_id))}
-                  onReplace={setLibrary}
-                  onUpdate={async (newLib) => {
-                    // Track and handle deletions for Supabase sync
-                    const deleted = library.filter(l => !newLib.find(nl => nl.id === l.id));
-                    deleted.forEach(d => supabaseService.deleteLibraryIngredient(d.id, d.type));
-
-                    // Find created/updated items
-                    const changed = newLib.filter(newItem => {
-                      const oldItem = library.find(o => o.id === newItem.id);
-                      return !oldItem || JSON.stringify(oldItem) !== JSON.stringify(newItem);
-                    });
-
-                    setLibrary(newLib);
-
-                    if (user?.id && changed.length > 0) {
-                      for (const item of changed) {
-                        const result = await trackWrite(() => supabaseService.saveLibraryIngredient(item, item.user_id || user.id, item.brewery_id || profile?.brewery_id));
-                        if (reportFailure(result)) { await reloadFromServer(); break; }
-                      }
-                    }
-                  }}
-                />
+                  <OwnLibrary
+                    key={`${ownSection}-${libraryJump?.n ?? 0}`}
+                    section={ownSection}
+                    library={library}
+                    onReplace={setLibrary}
+                    recipes={recipes.filter(r => r.status !== 'approved' && (!r.brewery_id || r.brewery_id === profile?.brewery_id))}
+                    selectedId={libraryItemId}
+                    onSelect={setLibraryItemId}
+                    dataLoaded={dataLoaded}
+                    initialQuery={libraryJump?.query}
+                    initialType={libraryJump?.type}
+                    onOpenStock={() => setView('voorraad')}
+                  />
                 </div>
               )}
               {view === 'admin' && (
@@ -2271,10 +2257,8 @@ const AppContent: React.FC = () => {
                 />
               )}
 
-              {(view === 'brouwinstallatie' || view === 'own_mash' || view === 'own_water') && (
+              {view === 'brouwinstallatie' && (
                 <BrewingInstallationView
-                  key={view}
-                  section={view === 'own_mash' ? 'mash' : view === 'own_water' ? 'water' : 'equipment'}
                   library={library}
                   onUpdate={(newLib) => setLibrary(newLib)}
                 />

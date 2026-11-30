@@ -12,8 +12,8 @@ import {
   SECTION_TYPES, TYPE_LABEL, completeIn, groupField, groupValues, libraryItemMatches, mergeSubmission, sortLibraryItems, valueField,
   type LibraryFilters, type LibraryItemType, type LibrarySection, type LibrarySort,
 } from '../services/libraryTypes';
-import { exportLibraryToBeerXml } from '../services/beerXmlExportService';
-import { libraryToJson, parseLibraryJson, planLibraryImport, type ImportPlan } from '../services/libraryTransfer';
+import { parseLibraryJson, planLibraryImport, type ImportPlan } from '../services/libraryTransfer';
+import LibraryExportMenu from './LibraryExportMenu';
 import ListToolbar, { FilterChip, FilterRange, FilterSelect, rangeText } from './ListToolbar';
 import LibraryItemPanel from './LibraryItemPanel';
 import SubmissionPanel from './SubmissionPanel';
@@ -72,7 +72,6 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
   const [notice, setNotice] = useState('');
   // A new public item (app admin), shown in the panel until it is saved
   const [draft, setDraft] = useState<LibraryIngredient | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
   const [importPlan, setImportPlan] = useState<(ImportPlan & { skipped: number }) | null>(null);
   const [importing, setImporting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -206,22 +205,8 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
     });
   };
 
-  const download = (content: string, kind: 'json' | 'xml') => {
-    const blob = new Blob([content], { type: kind === 'json' ? 'application/json' : 'text/xml' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `brewbindr-${type}-${new Date().toISOString().slice(0, 10)}.${kind}`;
-    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-  };
   /** The selection, else what the list shows */
   const exportItems = () => (picked.length ? library.filter(i => picked.includes(i.id)) : shown);
-  const exportAs = (kind: 'json' | 'xml') => {
-    setExportOpen(false);
-    const items = exportItems();
-    // BeerXML is read best by other programs with the English names
-    download(kind === 'json' ? libraryToJson(items) : exportLibraryToBeerXml(items, { lang: 'en' }), kind);
-  };
 
   const readImport = async (file: File) => {
     const parsed = parseLibraryJson(await file.text());
@@ -373,17 +358,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
         {notice && <p role="status" className="text-xs font-bold text-[var(--color-accent-dark)]">{notice}</p>}
         {mode === 'published' && (
           <div className="flex flex-wrap items-center gap-2 ml-auto">
-            <div className="relative">
-              <button type="button" className={barBtn} aria-expanded={exportOpen} aria-haspopup="menu" onClick={() => setExportOpen(o => !o)}>
-                <i className="fas fa-download mr-1.5" aria-hidden="true"></i>{t(picked.length ? 'lib_export_selection' : 'lib_export')}
-              </button>
-              {exportOpen && (
-                <div role="menu" className="absolute right-0 top-10 w-48 p-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] shadow-[var(--shadow)] z-20">
-                  <button type="button" role="menuitem" onClick={() => exportAs('json')} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]">{t('lib_export_json')}</button>
-                  <button type="button" role="menuitem" onClick={() => exportAs('xml')} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]">{t('lib_export_beerxml')}</button>
-                </div>
-              )}
-            </div>
+            <LibraryExportMenu items={exportItems} selection={picked.length > 0} fileStem={type} className={barBtn} />
             {isAdmin && (
               <>
                 <label htmlFor={`public_import_${section}`} className={`${barBtn} cursor-pointer`}>

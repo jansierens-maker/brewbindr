@@ -22,18 +22,30 @@ interface Props {
   /** Resolves with an error message, or null when saved */
   onSave: (item: LibraryIngredient) => Promise<string | null>;
   onAdd: (item: LibraryIngredient) => void;
-  onUnpublish: (item: LibraryIngredient) => void;
-  onDelete: (item: LibraryIngredient) => void;
+  onUnpublish?: (item: LibraryIngredient) => void;
+  onDelete?: (item: LibraryIngredient) => void;
   /** A new item, not saved yet: opens in edit mode, and Cancel closes it */
   isNew?: boolean;
+  /** May see and edit the translations; by default whoever may edit */
+  canTranslate?: boolean;
+  /** The actions under ⋯; by default (public library) unpublish and delete */
+  menu?: PanelAction[];
+  /** Status labels under the name (e.g. default, submitted) */
+  badges?: React.ReactNode;
+  /** More to read below the details (e.g. the stock) */
+  extra?: React.ReactNode;
+  /** Buttons at the start of the footer, next to "add to brewery" */
+  actions?: React.ReactNode;
 }
 
+export interface PanelAction { label: string; icon: string; onClick: () => void; danger?: boolean }
+
 /**
- * One item of the public library, the same for every type: its details and translations to
+ * One library item (public or the brewery's own), the same for every type: its details and translations to
  * read, and for the app admin the same two tabs to edit. A side panel next to the list;
  * full screen on a phone.
  */
-const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onSave, onAdd, onUnpublish, onDelete, isNew }) => {
+const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onSave, onAdd, onUnpublish, onDelete, isNew, canTranslate = canEdit, menu, badges, extra, actions }) => {
   const { t, lang } = useTranslation();
   const { preferences } = useUser();
   const [tab, setTab] = useState<'details' | 'translations'>('details');
@@ -72,6 +84,10 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
     </button>
   );
   const btn = 'px-3 py-2 rounded-[var(--radius-sm)] text-xs font-bold border transition-all';
+  const menuItems: PanelAction[] = menu ?? [
+    ...(onUnpublish ? [{ label: t('admin_unpublish'), icon: 'fa-eye-slash', onClick: () => onUnpublish(item) }] : []),
+    ...(onDelete ? [{ label: t('lib_delete_permanently'), icon: 'fa-trash-alt', onClick: () => onDelete(item), danger: true }] : []),
+  ];
 
   return (
     <aside aria-labelledby="lib-panel-title"
@@ -81,6 +97,7 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
           <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)]">{t(TYPE_LABEL[item.type as LibraryItemType] ?? 'public_library')}</p>
           <h3 id="lib-panel-title" ref={headingRef} tabIndex={-1} className="text-2xl font-black text-[var(--color-text)] font-[var(--font-display)] leading-tight break-words outline-none">{displayName(shown, lang) || '…'}</h3>
           {displayName(item, lang) !== item.name && <p className="text-xs text-[var(--color-text-muted)] mt-0.5">{item.name}</p>}
+          {badges && <div className="flex flex-wrap items-center gap-1.5 mt-1.5">{badges}</div>}
         </div>
         <button type="button" onClick={onClose} aria-label={t('close_btn')} title={t('close_btn')}
           className="w-9 h-9 shrink-0 rounded-full bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] flex items-center justify-center">
@@ -88,8 +105,8 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
         </button>
       </div>
 
-      {/* Translations: only for who may translate (app admins) */}
-      {canEdit && (
+      {/* Translations: only for who may translate */}
+      {canTranslate && (
         <div role="tablist" aria-label={displayName(item, lang)} className="flex gap-5 px-5 border-b border-[var(--color-border)]">
           {tabBtn('details', t('lib_tab_details'))}
           {tabBtn('translations', t('tr_title'))}
@@ -97,7 +114,7 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
       )}
 
       <div className="flex-1 overflow-y-auto p-5">
-        {(tab === 'details' || !canEdit) && (
+        {(tab === 'details' || !canTranslate) && (
           <div id="lib-panel-details" role="tabpanel" aria-labelledby="lib-panel-tab-details" className="space-y-5">
             {editing ? (
               <LibraryItemForm idPrefix={`lib-edit-${item.id}`} form={form!} onChange={patch => setForm(f => (f ? { ...f, ...patch } : f))} />
@@ -137,11 +154,12 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
                     <p className="text-sm text-[var(--color-text)] whitespace-pre-line">{text}</p>
                   </div>
                 ))}
+                {extra}
               </>
             )}
           </div>
         )}
-        {tab === 'translations' && canEdit && (
+        {tab === 'translations' && canTranslate && (
           <div id="lib-panel-translations" role="tabpanel" aria-labelledby="lib-panel-tab-translations" className="space-y-4">
             {editing ? (
               <TranslationsEditor idPrefix={`lib-tr-${item.id}`} item={form!} open onChange={patch => setForm(f => (f ? { ...f, ...patch } : f))} />
@@ -182,23 +200,24 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
         ) : (
           <>
             {canAdd && <button type="button" onClick={() => onAdd(item)} className={`${btn} border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]`}><i className="fas fa-plus mr-1.5" aria-hidden="true"></i>{t('lib_add_to_brewery')}</button>}
+            {actions}
             <span className="flex-1" />
             {canEdit && (
               <>
-                <div className="relative">
+                {menuItems.length > 0 && <div className="relative">
                   <button type="button" onClick={() => setMenuOpen(o => !o)} aria-expanded={menuOpen} aria-haspopup="menu" aria-label={t('lib_more_actions')} title={t('lib_more_actions')}
                     className={`${btn} border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-hover)]`}><i className="fas fa-ellipsis" aria-hidden="true"></i></button>
                   {menuOpen && (
                     <div role="menu" className="absolute right-0 bottom-11 w-56 p-1 rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-bg)] shadow-[var(--shadow)] z-10">
-                      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onUnpublish(item); }} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]">
-                        <i className="fas fa-eye-slash mr-2" aria-hidden="true"></i>{t('admin_unpublish')}
-                      </button>
-                      <button type="button" role="menuitem" onClick={() => { setMenuOpen(false); onDelete(item); }} className="w-full text-left px-3 py-2 rounded text-xs font-bold text-red-600 hover:bg-red-50">
-                        <i className="fas fa-trash-alt mr-2" aria-hidden="true"></i>{t('lib_delete_permanently')}
-                      </button>
+                      {menuItems.map(a => (
+                        <button key={a.label} type="button" role="menuitem" onClick={() => { setMenuOpen(false); a.onClick(); }}
+                          className={`w-full text-left px-3 py-2 rounded text-xs font-bold ${a.danger ? 'text-red-600 hover:bg-red-50' : 'text-[var(--color-text)] hover:bg-[var(--color-bg-hover)]'}`}>
+                          <i className={`fas ${a.icon} mr-2`} aria-hidden="true"></i>{a.label}
+                        </button>
+                      ))}
                     </div>
                   )}
-                </div>
+                </div>}
                 <button type="button" onClick={() => { setForm({ ...item }); setError(''); }} className={`${btn} border-[var(--color-text)] bg-[var(--color-text)] text-white hover:opacity-90`}>
                   <i className="fas fa-pen mr-1.5" aria-hidden="true"></i>{t('edit_btn')}
                 </button>

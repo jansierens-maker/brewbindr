@@ -794,7 +794,7 @@ const nl: Translations = {
   temperature: "Temperatuur",
   decoction: "Decoctie",
   description_label: "Beschrijving",
-  installation_subtitle: "Beheer brouwinstallaties en maischschema's",
+  installation_subtitle: "Je brouwinstallaties: volumes, verliezen en rendement",
   no_items_found: "Nog geen items gevonden in je collectie.",
   mash_volume_label: "Maischvolume",
   hlt_volume_label: "HLT volume",
@@ -1229,6 +1229,12 @@ const nl: Translations = {
   lib_translate_selection: "Selectie vertalen",
   tra_only_selection: "Alleen de {n} items die je in de publieke bibliotheek koos.",
   tra_show_all: "Alles tonen",
+  lib_no_stock: "Niet op voorraad",
+  lib_open_stock: "Beheren in Voorraad",
+  lib_delete_confirm: "{n} items verwijderen? Dit kan niet ongedaan worden.",
+  lib_own_empty: "Je brouwerij heeft er nog geen. Voeg er een toe met Nieuw, of neem er een over uit de publieke bibliotheek.",
+  lib_review_badge_rejected: "Niet gepubliceerd",
+  lib_review_badge_merged: "Samengevoegd",
 };
 
 export default nl;
