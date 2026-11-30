@@ -396,3 +396,35 @@ export type View = 'dashboard' | 'recipes' | 'create' | 'log' | 'tasting' | 'lib
 
 /** Whether a screen shows the brewery's own items or the public library */
 export type LibraryView = 'personal' | 'public';
+
+/** What a photo shows: the glass of a tasting note, a label, or an ingredient's package */
+export type PhotoKind = 'tasting' | 'label' | 'ingredient';
+export type PhotoTargetType = 'tasting_note' | 'recipe' | 'brew_log' | 'fermentable' | 'hop' | 'culture' | 'misc';
+
+/** Gemini's estimate from a photo of the glass (see api/estimate-colour.ts) */
+export interface PhotoColourEstimate {
+  ebc: number;
+  clarity: 'clear' | 'slightly_hazy' | 'hazy' | 'opaque';
+  head_colour: 'white' | 'off_white' | 'beige' | 'tan' | 'none';
+  head_texture: 'fine' | 'creamy' | 'coarse' | 'none';
+  confidence: 'low' | 'medium' | 'high';
+}
+
+/** A row of public.photos; the files are in the private bucket 'photos' */
+export interface Photo {
+  id: string;
+  brewery_id: string;
+  kind: PhotoKind;
+  target_type: PhotoTargetType;
+  target_id: string;
+  mime: 'image/webp' | 'image/jpeg';
+  bytes: number;
+  thumb_bytes: number;
+  width?: number | null;
+  height?: number | null;
+  lot?: string | null;
+  best_before?: string | null;
+  ai?: PhotoColourEstimate | null;
+  created_by?: string | null;
+  created_at?: string;
+}

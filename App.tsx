@@ -52,6 +52,7 @@ import { rememberLanguage } from './services/languagePreload';
 import { supabaseService, onReadHealth } from './services/supabaseService';
 import { breweryService } from './services/breweryService';
 import { supabase } from './services/supabaseClient';
+import type { PhotoChanges } from './components/PhotoField';
 import { UserProvider, useUser } from './services/userContext';
 
 type ImportStatus = 'idle' | 'fetching' | 'parsing' | 'resolving';
@@ -593,7 +594,18 @@ const AppContent: React.FC = () => {
     setView('tasting');
   };
 
-  const handleSaveTastingNote = async (note: TastingNote) => {
+  // Bumped after photos change, so lists showing photos read them again
+  const [photosVersion, setPhotosVersion] = useState(0);
+  const photosEnabled = !!user?.id && !!profile?.brewery_id;
+  /** Removes files of deleted photos from storage (the database queues them) */
+  const emptyPhotoTrash = useCallback(() => {
+    if (!user?.id) return;
+    import('./services/photoService').then(m => m.photoService.emptyTrash()).catch(() => {});
+  }, [user?.id]);
+  // Leftovers of an interrupted delete are removed at the next start
+  useEffect(() => { if (photosEnabled) emptyPhotoTrash(); }, [photosEnabled, emptyPhotoTrash]);
+
+  const handleSaveTastingNote = async (note: TastingNote, photoChanges?: PhotoChanges) => {
     const existing = tastingNotes.find(n => n.id === note.id);
     // A new note is always in my name; an edited note keeps its taster
     const target: TastingNote = existing
@@ -610,6 +622,14 @@ const AppContent: React.FC = () => {
       alert(`${t('save_failed')}: ${result.error.message}`);
       const remote = await supabaseService.fetchAppData(user.id, profile?.brewery_id);
       if (remote) setTastingNotes(remote.tastingNotes);
+      return;
+    }
+    const breweryId = target.brewery_id || profile?.brewery_id;
+    if (photoChanges && breweryId) {
+      const { applyPhotoChanges } = await import('./services/photoService');
+      const failed = await applyPhotoChanges(photoChanges, breweryId, 'tasting', 'tasting_note', target.id);
+      if (failed) alert(t(failed as TranslationKey));
+      setPhotosVersion(v => v + 1);
     }
   };
 
@@ -629,7 +649,9 @@ const AppContent: React.FC = () => {
     if (result?.error) {
       alert(`${t('delete_failed')}: ${result.error.message}`);
       setTastingNotes(before);
+      return;
     }
+    emptyPhotoTrash();
   };
 
   useEffect(() => {
@@ -956,6 +978,7 @@ const AppContent: React.FC = () => {
         alert(`${t('delete_failed')}: ${result.error.message}`);
         return false;
       }
+      if (withBrews) emptyPhotoTrash();
     }
 
     deletedRecipeIds.current.add(id);
@@ -2071,6 +2094,8 @@ const AppContent: React.FC = () => {
                   onAddTasting={(logId) => openTasting(logId, 'proefnotities')}
                   onEditNote={(noteId) => { const note = tastingNotes.find(n => n.id === noteId); if (note) openTasting(note.brewLogId, 'proefnotities', note); }}
                   onDeleteNote={handleDeleteTastingNote}
+                  photosEnabled={photosEnabled}
+                  photosVersion={photosVersion}
                 />
               )}
               {passwordRecovery && user && (
@@ -2226,6 +2251,7 @@ const AppContent: React.FC = () => {
                   batchNumber={batchNumbers(brewLogs).get(selectedBrewLog.id)}
                   myName={myTasterName}
                   initialNote={selectedNote || undefined}
+                  photosEnabled={photosEnabled}
                   onSave={handleSaveTastingNote}
                   onCancel={() => { setSelectedNote(null); setView(tastingReturnView); }}
                 />

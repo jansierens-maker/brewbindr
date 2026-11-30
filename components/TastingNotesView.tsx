@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BrewLogEntry, Recipe, TastingNote } from '../types';
 import { getSRMColor } from '../services/calculations';
 import { useTranslation } from '../App';
+import { PhotoStrip, useItemPhotos } from './PhotoField';
 import {
   Taster, batchNumbers, ageAtTasting, ageLabel, averageOverall, canEditNote, daysBetween, findBatches, formatDate, tasterOf,
 } from '../services/tasting';
@@ -23,6 +24,10 @@ interface TastingNotesViewProps {
   onAddTasting: (logId: string) => void;
   onEditNote: (noteId: string) => void;
   onDeleteNote: (noteId: string) => void;
+  /** Show the photos of the notes (signed in, in a brewery) */
+  photosEnabled?: boolean;
+  /** Changes when photos were added or removed, to read them again */
+  photosVersion?: number;
 }
 
 type SortKey = 'newest' | 'oldest' | 'score';
@@ -57,6 +62,7 @@ const labelClass = 'text-[10px] font-black text-[var(--color-text-muted)] upperc
 
 const TastingNotesView: React.FC<TastingNotesViewProps> = ({
   logs, recipes, tastingNotes, members, editContext, initialBatch, canAdd, onAddTasting, onEditNote, onDeleteNote,
+  photosEnabled = false, photosVersion = 0,
 }) => {
   const { t, lang } = useTranslation();
   const [taster, setTaster] = useState('');
@@ -132,6 +138,9 @@ const TastingNotesView: React.FC<TastingNotesViewProps> = ({
         : latest(b).localeCompare(latest(a)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered, sort]);
+
+  const shownNoteIds = useMemo(() => groups.flatMap(g => g.notes.map(n => n.id)), [groups]);
+  const notePhotos = useItemPhotos('tasting_note', shownNoteIds, photosEnabled, photosVersion);
 
   const filtersActive = !!(taster || recipeFilter || batchFilter);
 
@@ -347,7 +356,8 @@ const TastingNotesView: React.FC<TastingNotesViewProps> = ({
                             <div className="flex justify-between gap-2">{t('flavor')} <Stars value={note.flavor} /></div>
                             <div className="flex justify-between gap-2">{t('mouthfeel')} <Stars value={note.mouthfeel} /></div>
                           </div>
-                          {note.comments && <p className="text-sm text-[var(--color-text-muted)] italic leading-relaxed">"{note.comments}"</p>}
+                          {note.comments && <p className="text-sm text-[var(--color-text-muted)] italic leading-relaxed whitespace-pre-line">"{note.comments}"</p>}
+                          <PhotoStrip photos={notePhotos.photos[note.id] || []} urls={notePhotos.urls} />
                           {note.ai_feedback && (
                             <div>
                               <button type="button" onClick={() => setOpenAi(prev => ({ ...prev, [note.id]: !aiOpen }))} aria-expanded={aiOpen} className="text-xs font-bold text-[var(--color-accent-dark)]">
