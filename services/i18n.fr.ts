@@ -794,7 +794,7 @@ const fr: Translations = {
   temperature: "Température",
   decoction: "Décoction",
   description_label: "Description",
-  installation_subtitle: "Gérer les installations de brassage et les profils d'empâtage",
+  installation_subtitle: "Vos installations de brassage : volumes, pertes et rendement",
   no_items_found: "Aucun article trouvé dans votre collection.",
   mash_volume_label: "Volume d'empâtage",
   hlt_volume_label: "Volume HLT",
@@ -1229,6 +1229,12 @@ const fr: Translations = {
   lib_translate_selection: "Traduire la sélection",
   tra_only_selection: "Uniquement les {n} éléments choisis dans la bibliothèque publique.",
   tra_show_all: "Tout afficher",
+  lib_no_stock: "Pas en stock",
+  lib_open_stock: "Gérer dans Stock",
+  lib_delete_confirm: "Supprimer {n} éléments ? Cette action est irréversible.",
+  lib_own_empty: "Votre brasserie n’en a pas encore. Ajoutez-en un avec Nouveau, ou reprenez-en un de la bibliothèque publique.",
+  lib_review_badge_rejected: "Non publié",
+  lib_review_badge_merged: "Fusionné",
 };
 
 export default fr;

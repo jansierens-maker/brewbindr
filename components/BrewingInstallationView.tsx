@@ -1,48 +1,45 @@
 
 import { displayName } from '../services/itemI18n';
 import React, { useState, useMemo } from 'react';
-import { LibraryIngredient, MashStep, Vessel } from '../types';
+import { LibraryIngredient, Vessel } from '../types';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
 import { canManageLibrary, canPublish } from '../services/permissions';
 import { submitToPublicLibrary } from '../services/publicLibrary';
-import { findPrivateIngredient } from '../services/duplicates';
 import { supabaseService } from '../services/supabaseService';
 import { equipmentCapacity, isPrivateItem } from '../services/calculations';
-import WaterProfilesManager from './WaterProfilesManager';
 import ReviewNote from './ReviewNote';
 import { EQUIPMENT_PRESETS, presetToItem } from '../services/equipmentPresets';
 
 interface Props {
-  /** Which of the brewery's own items this screen shows (#168: one menu item each) */
-  section?: 'equipment' | 'mash' | 'water';
-  /** 'public': the public library (browse, add to your collection; app admins edit, #169) */
-  scope?: 'own' | 'public';
   library: LibraryIngredient[];
   onUpdate: (newLibrary: LibraryIngredient[]) => void;
 }
 
-const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope = 'own', library, onUpdate }) => {
-  const isPublic = scope === 'public';
+/**
+ * The brewery's own brewing installations, as tiles (there are always only a few), with the
+ * wizard that starts a new one from a public installation. The other own items (ingredients,
+ * styles, mash and water profiles) are in OwnLibrary; the public installations in PublicLibrary.
+ */
+const BrewingInstallationView: React.FC<Props> = ({ library, onUpdate }) => {
   const { t, lang } = useTranslation();
   const { user, profile, breweryRole, isAdmin } = useUser();
-  const activeTab = section;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<Partial<LibraryIngredient>>({});
   const [itemToDelete, setItemToDelete] = useState<LibraryIngredient | null>(null);
   const [creationStep, setCreationStep] = useState<1 | 2>(1);
   const [presetSearch, setPresetSearch] = useState('');
 
-  // Own items: brewery admins and brewmasters. Public items: only the app admin (#169).
-  const canEdit = isPublic ? isAdmin : canManageLibrary({ breweryRole, isAdmin });
-  const canAddToCollection = isPublic && !!user && canManageLibrary({ breweryRole, isAdmin });
+  // Brewery admins and brewmasters
+  const canEdit = canManageLibrary({ breweryRole, isAdmin });
   // Submitting to the public library: brewery admin only
-  const canSubmit = !isPublic && canPublish({ breweryRole, isAdmin });
+  const canSubmit = canPublish({ breweryRole, isAdmin });
 
-  const visible = (i: LibraryIngredient) => (isPublic
-    ? i.status === 'approved'
-    : isPrivateItem(i) && (i.brewery_id === profile?.brewery_id || i.user_id === user?.id));
-  const equipment = useMemo(() => library.filter(i => i.type === 'equipment' && visible(i)).sort((a, b) => displayName(a, lang).localeCompare(displayName(b, lang))), [library, profile?.brewery_id, user?.id, isPublic, lang]);
+  const equipment = useMemo(
+    () => library.filter(i => i.type === 'equipment' && isPrivateItem(i) && (i.brewery_id === profile?.brewery_id || i.user_id === user?.id))
+      .sort((a, b) => displayName(a, lang).localeCompare(displayName(b, lang))),
+    [library, profile?.brewery_id, user?.id, lang],
+  );
   // Starting points for a new installation: the public installations (#164); the built-in list only when none could be loaded
   const startingPoints = useMemo(() => {
     const pub = library.filter(i => i.type === 'equipment' && i.status === 'approved');
@@ -52,7 +49,6 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
     const q = presetSearch.trim().toLowerCase();
     return q ? startingPoints.filter(p => p.name.toLowerCase().includes(q)) : startingPoints;
   }, [startingPoints, presetSearch]);
-  const mashProfiles = useMemo(() => library.filter(i => i.type === 'mash_profile' && visible(i)).sort((a, b) => displayName(a, lang).localeCompare(displayName(b, lang))), [library, profile?.brewery_id, user?.id, isPublic, lang]);
 
   const startEditing = (item: LibraryIngredient) => {
     setEditingId(item.id);
@@ -68,7 +64,7 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
 
   const saveEditing = async () => {
     if (!editForm.name) return;
-    const updatedItem = { ...editForm, type: activeTab === 'equipment' ? 'equipment' : 'mash_profile' } as LibraryIngredient;
+    const updatedItem = { ...editForm, type: 'equipment' } as LibraryIngredient;
 
     if (editingId === 'new') {
         onUpdate([...library, updatedItem]);
@@ -125,39 +121,10 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
     setCreationStep(2);
   };
 
-  const handleAddNewMash = () => {
-    const newItem: LibraryIngredient = {
-      id: crypto.randomUUID(),
-      name: t('add_mash_profile'),
-      type: 'mash_profile',
-      user_id: user?.id,
-      brewery_id: profile?.brewery_id,
-      status: 'private',
-      steps: [{ name: t('infusion'), type: 'infusion', temperature: 67, duration: 60 }]
-    };
-    onUpdate([...library, newItem]);
-    startEditing(newItem);
-  };
-
   const submitPublic = async (item: LibraryIngredient) => {
     if (!user?.id) return;
     const copy = await submitToPublicLibrary(item, library, { userId: user.id, breweryId: profile?.brewery_id, t });
     if (copy) onUpdate([...library, copy]);
-  };
-
-  /** Copy a public item into the brewery's own collection (like the other library items). */
-  const addToCollection = async (item: LibraryIngredient) => {
-    if (!user?.id) return;
-    if (findPrivateIngredient(library, item.name, item.type, profile?.brewery_id, user.id)) {
-      alert(t('already_in_collection').replace('{name}', item.name));
-      return;
-    }
-    const { is_default: _d, ...rest } = item;
-    const copy = { ...rest, id: crypto.randomUUID(), user_id: user.id, brewery_id: profile?.brewery_id, status: 'private' as const };
-    const result = await supabaseService.saveLibraryIngredient(copy, user.id, profile?.brewery_id ?? undefined);
-    if (result?.error) { alert(`${t('save_failed')}: ${result.error.message}`); return; }
-    onUpdate([...library, copy]);
-    alert(t('item_added').replace('{name}', item.name));
   };
 
   /** Make this installation the brewery default, or (again) remove the default. */
@@ -192,30 +159,6 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
       }
       setItemToDelete(null);
     }
-  };
-
-  const addMashStep = () => {
-    const currentSteps = editForm.steps || [];
-    setEditForm({ ...editForm, steps: [...currentSteps, { name: 'Nieuwe stap', type: 'infusion', temperature: 67, duration: 60 }] });
-  };
-
-  const updateMashStep = (idx: number, field: keyof MashStep, val: any) => {
-    const steps = [...(editForm.steps || [])];
-    steps[idx] = { ...steps[idx], [field]: val };
-    setEditForm({ ...editForm, steps });
-  };
-
-  const removeMashStep = (idx: number) => {
-    const steps = (editForm.steps || []).filter((_, i) => i !== idx);
-    setEditForm({ ...editForm, steps });
-  };
-
-  const moveMashStep = (idx: number, direction: 'up' | 'down') => {
-    const steps = [...(editForm.steps || [])];
-    const newIdx = direction === 'up' ? idx - 1 : idx + 1;
-    if (newIdx < 0 || newIdx >= steps.length) return;
-    [steps[idx], steps[newIdx]] = [steps[newIdx], steps[idx]];
-    setEditForm({ ...editForm, steps });
   };
 
   const addVessel = () => {
@@ -266,39 +209,34 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
       )}
 
       <div className="px-2">
-        <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)] mb-1">{isPublic ? t('public_library') : t('nav_section_brewery')}</p>
-        <h2 className="text-4xl font-black text-[var(--color-text)] font-[var(--font-display)]">{activeTab === 'equipment' ? t('lib_tab_equipment') : activeTab === 'mash' ? t('nav_lib_mash') : t('tab_water_profiles')}</h2>
-        {activeTab === 'equipment' && <p className="text-[var(--color-text-xmuted)] text-xs font-bold mt-1 uppercase tracking-widest">{t('installation_subtitle')}</p>}
+        <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)] mb-1">{t('nav_section_brewery')}</p>
+        <h2 className="text-4xl font-black text-[var(--color-text)] font-[var(--font-display)]">{t('lib_tab_equipment')}</h2>
+        <p className="text-[var(--color-text-xmuted)] text-xs font-bold mt-1 uppercase tracking-widest">{t('installation_subtitle')}</p>
       </div>
 
-      {activeTab === 'water' ? (
-        <WaterProfilesManager library={library} onUpdate={onUpdate} canEdit={canEdit} canSubmit={canSubmit} scope={scope} canAddToCollection={canAddToCollection} onAddToCollection={addToCollection} />
-      ) : !editingId ? (
+      {!editingId ? (
         <>
           <div className="flex justify-between items-center px-2">
             <h3 className="text-2xl font-black text-[var(--color-text)] font-[var(--font-display)]">
-              {activeTab === 'equipment' ? t('tab_equipment') : t('tab_mash_profiles')}
+              {t('tab_equipment')}
             </h3>
-            {canEdit && !isPublic && (
+            {canEdit && (
               <button
-                onClick={activeTab === 'equipment' ? handleAddNewEquipment : handleAddNewMash}
+                onClick={handleAddNewEquipment}
                 className="bg-[var(--color-text)] text-white px-6 py-2.5 rounded-[var(--radius-sm)] font-bold text-xs shadow-lg hover:opacity-90 transition-all flex items-center gap-2"
               >
-                <i className="fas fa-plus"></i> {activeTab === 'equipment' ? t('add_equipment') : t('add_mash_profile')}
+                <i className="fas fa-plus"></i> {t('add_equipment')}
               </button>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {(activeTab === 'equipment' ? equipment : mashProfiles).map(item => (
+            {equipment.map(item => (
               <div key={item.id} className="bg-[var(--color-bg)] p-8 rounded-[var(--radius)] border border-[var(--color-border)] shadow-[var(--shadow-sm)] relative group hover:shadow-[var(--shadow)] transition-all">
                 <div className="absolute top-4 right-4 z-10 flex items-center gap-3">
-                    {canAddToCollection && (
-                      <button type="button" onClick={() => addToCollection(item)} aria-label={`${t('add_to_collection')}: ${item.name}`} title={t('add_to_collection')} className="text-[var(--color-text-xmuted)] hover:text-[var(--color-accent)] transition-colors"><i className="fas fa-plus-circle text-xs" aria-hidden="true"></i></button>
-                    )}
                     {canEdit && (
                         <>
-                            {activeTab === 'equipment' && !isPublic && (
+                            {(
                               <button
                                 type="button"
                                 onClick={() => toggleDefault(item)}
@@ -319,11 +257,10 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
                 <div className="mb-4">
                     <h4 className="font-black text-xl text-[var(--color-text)] leading-tight pr-12">{displayName(item, lang)}</h4>
                     {item.equipment_type && <span className="text-[10px] font-black text-[var(--color-accent-dark)] uppercase tracking-widest mt-1 inline-block">{t(item.equipment_type as any)}</span>}
-                    {activeTab === 'equipment' && item.is_default && <span className="ml-2 text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full uppercase tracking-widest inline-block">{t('default_equipment_badge')}</span>}
+                    {item.is_default && <span className="ml-2 text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full uppercase tracking-widest inline-block">{t('default_equipment_badge')}</span>}
                     <ReviewNote item={item} />
                 </div>
 
-                {activeTab === 'equipment' ? (
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-[var(--color-bg-subtle)] rounded-[var(--radius-sm)] p-3">
                       <p className="text-[8px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest mb-0.5">{t('batch_size')}</p>
@@ -343,25 +280,12 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
                         </div>
                     </div>
                   </div>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{(item.steps || []).length} {t('mash_steps')}</p>
-                    <div className="space-y-1 max-h-32 overflow-y-auto custom-scrollbar">
-                        {(item.steps || []).map((s, idx) => (
-                            <div key={idx} className="flex justify-between items-center p-2 bg-[var(--color-bg-subtle)] rounded-[var(--radius-sm)] border border-[var(--color-border)]">
-                                <span className="text-[10px] font-bold text-[var(--color-text)] truncate pr-2">{s.name}</span>
-                                <span className="text-[10px] font-black text-[var(--color-accent-dark)] whitespace-nowrap">{s.temperature || s.step_temp}°C / {s.duration || s.step_time}m</span>
-                            </div>
-                        ))}
-                    </div>
-                  </div>
-                )}
               </div>
             ))}
-            {(activeTab === 'equipment' ? equipment : mashProfiles).length === 0 && (
+            {equipment.length === 0 && (
                 <div className="col-span-full py-20 text-center bg-[var(--color-bg)] rounded-[var(--radius)] border-2 border-dashed border-[var(--color-border)] px-6 shadow-[var(--shadow-sm)]">
                     <div className="w-16 h-16 bg-[var(--color-bg-subtle)] rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i className={`fas ${activeTab === 'equipment' ? 'fa-temperature-half' : 'fa-list-ol'} text-2xl text-[var(--color-text-xmuted)] opacity-20`}></i>
+                        <i className={`fas fa-temperature-half text-2xl text-[var(--color-text-xmuted)] opacity-20`}></i>
                     </div>
                     <p className="text-[var(--color-text-muted)] font-bold text-sm">{t('no_items_found')}</p>
                 </div>
@@ -372,9 +296,9 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
         <div className="max-w-4xl mx-auto bg-[var(--color-bg)] rounded-[var(--radius)] shadow-[var(--shadow)] border border-[var(--color-border)] overflow-hidden animate-in slide-in-from-bottom-8 duration-500">
           <div className="bg-[var(--color-text)] p-8 flex justify-between items-center">
             <div>
-              <h3 className="text-2xl font-black text-white">{editingId === 'new' ? t('nav_new') : t('edit_btn')} {activeTab === 'equipment' ? t('tab_equipment') : t('tab_mash_profiles')}</h3>
+              <h3 className="text-2xl font-black text-white">{editingId === 'new' ? t('nav_new') : t('edit_btn')} {t('tab_equipment')}</h3>
               <p className="text-stone-400 text-xs font-bold uppercase tracking-widest mt-1">
-                {activeTab === 'equipment' ? (creationStep === 1 ? t('step_preset') : t('step_adjust')) : t('tab_mash_profiles')}
+                {creationStep === 1 ? t('step_preset') : t('step_adjust')}
               </p>
             </div>
             <button onClick={cancelEditing} className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-white/20 transition-all">
@@ -383,8 +307,7 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
           </div>
 
           <div className="p-8 md:p-12 space-y-8">
-            {activeTab === 'equipment' ? (
-                creationStep === 1 ? (
+            {creationStep === 1 ? (
                     <div className="space-y-4">
                     {startingPoints.length > 9 && (
                         <div>
@@ -541,63 +464,13 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
                             )}
                         </div>
                     </div>
-                )
-            ) : (
-                <div className="space-y-8">
-                    <div>
-                        <label className="text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{t('name_label')}</label>
-                        <input className="w-full mt-1 p-4 bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] text-sm font-bold focus:ring-2 focus:ring-[var(--color-accent)] outline-none" value={editForm.name || ""} onChange={e => setEditForm({...editForm, name: e.target.value})} />
-                    </div>
-
-                    <div className="space-y-4">
-                        <div className="flex justify-between items-center">
-                            <h4 className="text-sm font-black text-[var(--color-text)] uppercase tracking-widest">{t('mash_steps')}</h4>
-                            <button onClick={addMashStep} className="text-[var(--color-accent-dark)] font-black text-[10px] uppercase hover:underline tracking-wider">+ {t('add_mash_step')}</button>
-                        </div>
-                        <div className="space-y-3">
-                            {(editForm.steps || []).map((s, idx) => (
-                                <div key={idx} className="p-4 bg-[var(--color-bg-subtle)] rounded-[var(--radius)] border border-[var(--color-border)] flex flex-col md:flex-row gap-4 items-center relative group">
-                                    <div className="flex items-center gap-2">
-                                        <div className="flex flex-col gap-1">
-                                            <button onClick={() => moveMashStep(idx, 'up')} className="text-[var(--color-text-xmuted)] hover:text-[var(--color-text)]"><i className="fas fa-chevron-up text-[10px]"></i></button>
-                                            <button onClick={() => moveMashStep(idx, 'down')} className="text-[var(--color-text-xmuted)] hover:text-[var(--color-text)]"><i className="fas fa-chevron-down text-[10px]"></i></button>
-                                        </div>
-                                        <div className="w-8 h-8 rounded-full bg-[var(--color-bg)] border border-[var(--color-border)] flex items-center justify-center text-xs font-black text-[var(--color-text-xmuted)]">{idx + 1}</div>
-                                    </div>
-                                    <div className="flex-1 w-full md:w-auto">
-                                        <input className="w-full bg-[var(--color-bg)] p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs font-bold focus:ring-1 focus:ring-[var(--color-accent)] outline-none" placeholder={t('step_name')} value={s.name} onChange={e => updateMashStep(idx, 'name', e.target.value)} />
-                                    </div>
-                                    <div className="grid grid-cols-3 gap-3 w-full md:w-auto">
-                                        <div>
-                                            <label className="text-[8px] font-black text-[var(--color-text-xmuted)] uppercase block mb-0.5">{t('step_temp')}</label>
-                                            <input type="number" className="w-full bg-[var(--color-bg)] p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs font-bold" value={s.temperature || s.step_temp} onChange={e => updateMashStep(idx, 'temperature', parseFloat(e.target.value) || 0)} />
-                                        </div>
-                                        <div>
-                                            <label className="text-[8px] font-black text-[var(--color-text-xmuted)] uppercase block mb-0.5">{t('step_time')}</label>
-                                            <input type="number" className="w-full bg-[var(--color-bg)] p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs font-bold" value={s.duration || s.step_time} onChange={e => updateMashStep(idx, 'duration', parseFloat(e.target.value) || 0)} />
-                                        </div>
-                                        <div>
-                                            <label className="text-[8px] font-black text-[var(--color-text-xmuted)] uppercase block mb-0.5">{t('mash_type')}</label>
-                                            <select className="w-full bg-[var(--color-bg)] p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] text-xs font-bold outline-none" value={s.type} onChange={e => updateMashStep(idx, 'type', e.target.value as any)}>
-                                                <option value="infusion">{t('infusion')}</option>
-                                                <option value="temperature">{t('temperature')}</option>
-                                                <option value="decoction">{t('decoction')}</option>
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <button onClick={() => removeMashStep(idx)} className="text-stone-300 hover:text-red-500 p-2"><i className="fas fa-trash-alt"></i></button>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            )}
+                )}
 
             <div className="flex gap-4 pt-8">
-                {activeTab === 'equipment' && creationStep === 2 && (
+                {creationStep === 2 && (
                     <button onClick={() => setCreationStep(1)} className="flex-1 py-4 bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] rounded-[var(--radius-sm)] font-black text-sm uppercase tracking-widest hover:bg-[var(--color-bg-hover)] transition-all">{t('back_btn')}</button>
                 )}
-                {(activeTab !== 'equipment' || creationStep === 2) && (
+                {creationStep === 2 && (
                     <button onClick={saveEditing} className="flex-[2] py-4 bg-[var(--color-accent)] text-white rounded-[var(--radius-sm)] font-black text-sm uppercase tracking-widest hover:opacity-90 transition-all shadow-lg">{t('save_btn')}</button>
                 )}
                 <button onClick={cancelEditing} className="flex-1 py-4 bg-[var(--color-bg-subtle)] text-[var(--color-text-xmuted)] rounded-[var(--radius-sm)] font-black text-xs uppercase tracking-widest hover:bg-[var(--color-bg-hover)] transition-all">{t('cancel_btn')}</button>

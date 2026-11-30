@@ -105,7 +105,14 @@ describe('routes', () => {
     expect(toPath('library_styles', 'public', { itemId: ID })).toBe(`/library/styles/${ID}`);
     expect(toPath('library_water', 'public', { itemId: ID })).toBe(`/library/water/${ID}`);
     expect(fromPath(`/library/mash-profiles/${ID}`)?.params).toEqual({ itemId: ID });
-    // The brewery's own items have no item URL
-    expect(toPath('library', 'personal', { itemId: ID })).toBe('/ingredients');
+  });
+
+  it('gives the brewery\'s own items their own URL too (#232)', () => {
+    expect(toPath('library', 'personal', { itemId: ID })).toBe(`/ingredients/${ID}`);
+    expect(toPath('library_styles', 'personal', { itemId: ID })).toBe(`/styles/${ID}`);
+    expect(toPath('own_mash', 'personal', { itemId: ID })).toBe(`/mash-profiles/${ID}`);
+    expect(fromPath(`/water/${ID}`)).toMatchObject({ route: { view: 'own_water' }, params: { itemId: ID } });
+    // Installations stay tiles, without an item URL
+    expect(toPath('brouwinstallatie', 'personal', { itemId: ID })).toBe('/equipment');
   });
 });

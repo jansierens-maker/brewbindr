@@ -798,7 +798,7 @@ export const en = {
   temperature: "Temperature",
   decoction: "Decoction",
   description_label: "Description",
-  installation_subtitle: "Manage brewing installations and mash profiles",
+  installation_subtitle: "Your brewing installations: volumes, losses and efficiency",
   no_items_found: "No items found in your collection.",
   mash_volume_label: "Mash Volume",
   hlt_volume_label: "HLT Volume",
@@ -1233,6 +1233,12 @@ export const en = {
   lib_translate_selection: "Translate selection",
   tra_only_selection: "Only the {n} items chosen in the public library.",
   tra_show_all: "Show all",
+  lib_no_stock: "Not in stock",
+  lib_open_stock: "Manage in Stock",
+  lib_delete_confirm: "Delete {n} items? This cannot be undone.",
+  lib_own_empty: "Your brewery has none yet. Add one with New, or take one from the public library.",
+  lib_review_badge_rejected: "Not published",
+  lib_review_badge_merged: "Merged",
 };
 
 export type TranslationKey = keyof typeof en;
