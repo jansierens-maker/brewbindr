@@ -24,6 +24,8 @@ interface Props {
   onAdd: (item: LibraryIngredient) => void;
   onUnpublish: (item: LibraryIngredient) => void;
   onDelete: (item: LibraryIngredient) => void;
+  /** A new item, not saved yet: opens in edit mode, and Cancel closes it */
+  isNew?: boolean;
 }
 
 /**
@@ -31,18 +33,18 @@ interface Props {
  * read, and for the app admin the same two tabs to edit. A side panel next to the list;
  * full screen on a phone.
  */
-const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onSave, onAdd, onUnpublish, onDelete }) => {
+const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onSave, onAdd, onUnpublish, onDelete, isNew }) => {
   const { t, lang } = useTranslation();
   const { preferences } = useUser();
   const [tab, setTab] = useState<'details' | 'translations'>('details');
-  const [form, setForm] = useState<LibraryIngredient | null>(null);
+  const [form, setForm] = useState<LibraryIngredient | null>(isNew ? { ...item } : null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // Another item: back to reading it
-  useEffect(() => { setForm(null); setError(''); setMenuOpen(false); headingRef.current?.focus(); }, [item.id]);
+  useEffect(() => { setForm(isNew ? { ...item } : null); setError(''); setMenuOpen(false); headingRef.current?.focus(); }, [item.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !form) onClose(); };
     document.addEventListener('keydown', esc);
@@ -171,7 +173,7 @@ const LibraryItemPanel: React.FC<Props> = ({ item, canEdit, canAdd, onClose, onS
         {editing ? (
           <>
             <span className="flex-1" />
-            <button type="button" onClick={() => { setForm(null); setError(''); }} className={`${btn} border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-hover)]`}>{t('cancel_btn')}</button>
+            <button type="button" onClick={() => { if (isNew) onClose(); else { setForm(null); setError(''); } }} className={`${btn} border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-hover)]`}>{t('cancel_btn')}</button>
             <button type="button" onClick={save} disabled={saving} className={`${btn} border-[var(--color-accent)] bg-[var(--color-accent)] text-white hover:opacity-90 disabled:opacity-50`}>{t('save_btn')}</button>
           </>
         ) : (

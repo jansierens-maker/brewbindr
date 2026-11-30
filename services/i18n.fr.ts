@@ -1215,6 +1215,20 @@ const fr: Translations = {
   lib_review_open: "Examiner",
   lib_review_note_rejected: "Non publié dans la bibliothèque publique",
   lib_review_note_merged: "Ajouté à {name} dans la bibliothèque publique",
+  lib_export: "Exporter",
+  lib_export_selection: "Exporter la sélection",
+  lib_export_json: "JSON (avec traductions)",
+  lib_export_beerxml: "BeerXML",
+  lib_import: "Importer",
+  lib_import_invalid: "Ce n’est pas un fichier de bibliothèque BrewBindr.",
+  lib_import_too_many: "Trop d’éléments dans ce fichier (2000 au maximum).",
+  lib_import_plan: "{new} nouveaux, {changed} mis à jour, {same} inchangés.",
+  lib_import_skipped: "{n} ignorés (autre type ou sans nom).",
+  lib_import_apply: "Appliquer",
+  lib_import_done: "{n} éléments enregistrés.",
+  lib_translate_selection: "Traduire la sélection",
+  tra_only_selection: "Uniquement les {n} éléments choisis dans la bibliothèque publique.",
+  tra_show_all: "Tout afficher",
 };
 
 export default fr;

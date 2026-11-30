@@ -1571,6 +1571,10 @@ const AppContent: React.FC = () => {
   const librarySubmissions = useMemo(() => pendingSubmissions.filter(p => p._table !== 'recipes') as LibraryIngredient[], [pendingSubmissions]);
   const refreshSubmissions = useCallback(() => { supabaseService.fetchPendingSubmissions().then(setPendingSubmissions); }, []);
   /** Open the public library on the submissions of a type (from the admin overview). */
+  // Public items chosen in the library to translate with the translation tool under Admin
+  const [translateIds, setTranslateIds] = useState<string[] | undefined>();
+  const translateSelection = useCallback((ids: string[]) => { setTranslateIds(ids); setView('admin'); }, []);
+  const clearTranslateIds = useCallback(() => setTranslateIds(undefined), []);
   const reviewLibrary = (type: string) => {
     const views: Record<string, View> = { style: 'library_styles', mash_profile: 'library_mash', equipment: 'library_equipment', water: 'library_water' };
     setLibraryView('public');
@@ -2146,6 +2150,7 @@ const AppContent: React.FC = () => {
                     initialMode={libraryJump?.mode}
                     submissions={librarySubmissions}
                     onReviewed={refreshSubmissions}
+                    onTranslate={isAdmin ? translateSelection : undefined}
                   />
                 </div>
               )}
@@ -2202,6 +2207,8 @@ const AppContent: React.FC = () => {
                   pendingSubmissions={pendingSubmissions}
                   publicKeys={publicKeys}
                   onReviewLibrary={reviewLibrary}
+                  translateIds={translateIds}
+                  onClearTranslateIds={clearTranslateIds}
                   onApprove={handleApprove}
                   onReject={handleReject}
                   onResync={resyncAll}

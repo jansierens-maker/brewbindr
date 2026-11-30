@@ -11,6 +11,9 @@ interface Props {
   library: LibraryIngredient[];
   /** Saves the reviewed items; resolves with the ids that were saved */
   onSave: (items: LibraryIngredient[]) => Promise<string[]>;
+  /** Only these items (chosen in the public library); the type filter is then ignored */
+  onlyIds?: string[];
+  onClearOnly?: () => void;
 }
 
 interface Row {
@@ -24,7 +27,7 @@ interface Row {
  * proposals in batches of 50, and a review table where every proposal can be changed
  * before saving the selected rows or all of them.
  */
-const AdminTranslations: React.FC<Props> = ({ library, onSave }) => {
+const AdminTranslations: React.FC<Props> = ({ library, onSave, onlyIds, onClearOnly }) => {
   const { t } = useTranslation();
   const publicItems = useMemo(() => library.filter(i => i.status === 'approved' && TRANSLATABLE_TYPES.includes(i.type)), [library]);
   const [type, setType] = useState('');
@@ -37,6 +40,9 @@ const AdminTranslations: React.FC<Props> = ({ library, onSave }) => {
   const [logs, setLogs] = useState<RequestLog[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const stopper = useRef<AbortController | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Opened from a selection in the public library: show this tool
+  useEffect(() => { if (onlyIds?.length) rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [onlyIds]);
   // The elapsed time while a request runs
   useEffect(() => {
     if (!busy) return;
@@ -56,8 +62,10 @@ const AdminTranslations: React.FC<Props> = ({ library, onSave }) => {
   const cov = useMemo(() => coverage(publicItems), [publicItems]);
   const inReview = new Set(rows.map(r => r.item.id));
   const candidates = useMemo(
-    () => publicItems.filter(i => (!type || i.type === type) && needsTranslation(i, lang, what)).sort((a, b) => a.name.localeCompare(b.name)),
-    [publicItems, type, lang, what],
+    () => publicItems
+      .filter(i => (onlyIds?.length ? onlyIds.includes(i.id) : !type || i.type === type) && needsTranslation(i, lang, what))
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    [publicItems, type, lang, what, onlyIds],
   );
   const todo = candidates.filter(i => !inReview.has(i.id)).slice(0, Math.max(1, limit));
 
@@ -136,7 +144,7 @@ const AdminTranslations: React.FC<Props> = ({ library, onSave }) => {
   const allSelected = rows.length > 0 && selectedCount === rows.length;
 
   return (
-    <div className="bg-white p-8 rounded-3xl border border-stone-200 shadow-sm space-y-8">
+    <div ref={rootRef} className="bg-white p-8 rounded-3xl border border-stone-200 shadow-sm space-y-8 scroll-mt-4">
       <div className="flex items-center gap-3">
         <div className="bg-sky-100 p-3 rounded-2xl text-sky-600"><i className="fas fa-language text-2xl" aria-hidden="true"></i></div>
         <div>
@@ -144,6 +152,14 @@ const AdminTranslations: React.FC<Props> = ({ library, onSave }) => {
           <p className="text-sm text-stone-500">{t('tra_desc')}</p>
         </div>
       </div>
+
+      {!!onlyIds?.length && (
+        <div role="status" className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-sky-50 border border-sky-200 text-sm">
+          <span className="font-bold text-stone-900">{t('tra_only_selection').replace('{n}', String(onlyIds.length))}</span>
+          <span className="flex-1" />
+          {onClearOnly && <button type="button" onClick={onClearOnly} className="px-3 py-1.5 rounded-lg border border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50">{t('tra_show_all')}</button>}
+        </div>
+      )}
 
       {/* What is still missing */}
       <div className="overflow-x-auto">
