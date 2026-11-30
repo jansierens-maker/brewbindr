@@ -18,6 +18,25 @@ export const breweryService = {
     return data as BreweryDeletion;
   },
 
+  /** Photos per brewery and their limit (app admin only); empty before the photos migration */
+  async photoUsage(): Promise<Record<string, { count: number; bytes: number; limit: number }>> {
+    if (!supabase) return {};
+    const { data, error } = await supabase.rpc('admin_photo_usage');
+    if (error) return {};
+    const out: Record<string, { count: number; bytes: number; limit: number }> = {};
+    for (const r of (data ?? []) as { brewery_id: string; photo_count: number; photo_bytes: number; photo_limit: number }[]) {
+      out[r.brewery_id] = { count: Number(r.photo_count), bytes: Number(r.photo_bytes), limit: Number(r.photo_limit) };
+    }
+    return out;
+  },
+
+  /** Change a brewery's photo limit (app admin only) */
+  async setPhotoLimit(id: string, limit: number) {
+    if (!supabase) return;
+    const { error } = await supabase.rpc('admin_set_photo_limit', { p_brewery: id, p_limit: limit });
+    if (error) throw error;
+  },
+
   async getBrewery(id: string): Promise<Brewery | null> {
     if (!supabase) return null;
     const { data, error } = await supabase

@@ -16,11 +16,14 @@ const AdminBreweries: React.FC = () => {
   const [toDelete, setToDelete] = useState<AdminBrewery | null>(null);
   const [confirmName, setConfirmName] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const [photos, setPhotos] = useState<Record<string, { count: number; bytes: number; limit: number }>>({});
+  const [limitEdit, setLimitEdit] = useState<{ id: string; value: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
       setBreweries(await breweryService.listAllBreweries());
       setLoadError(false);
+      setPhotos(await breweryService.photoUsage());
     } catch {
       setLoadError(true);
     }
@@ -50,6 +53,19 @@ const AdminBreweries: React.FC = () => {
     }
   };
 
+  const saveLimit = async () => {
+    if (!limitEdit) return;
+    const value = Math.round(Number(limitEdit.value));
+    if (!Number.isFinite(value) || value < 0 || value > 5000) return;
+    try {
+      await breweryService.setPhotoLimit(limitEdit.id, value);
+      setLimitEdit(null);
+      setPhotos(await breweryService.photoUsage());
+    } catch (err: any) {
+      alert(`${t('save_failed')}: ${err?.message || ''}`);
+    }
+  };
+
   const date = (d: string | null) => (d ? formatDate(d.slice(0, 10), lang) : '-');
   const nameMatches = !!toDelete && confirmName.trim() === toDelete.name.trim();
 
@@ -75,6 +91,7 @@ const AdminBreweries: React.FC = () => {
                 <th className="py-2 pr-4 text-right">{t('admin_brewery_members')}</th>
                 <th className="py-2 pr-4 text-right">{t('nav_recipes')}</th>
                 <th className="py-2 pr-4 text-right">{t('nav_brews')}</th>
+                <th className="py-2 pr-4 text-right">{t('photos_label')}</th>
                 <th className="py-2 pr-4">{t('admin_brewery_created')}</th>
                 <th className="py-2 pr-4">{t('admin_brewery_last_sign_in')}</th>
                 <th className="py-2"><span className="sr-only">{t('delete_btn')}</span></th>
@@ -90,6 +107,23 @@ const AdminBreweries: React.FC = () => {
                     <td className="py-3 pr-4 text-right">{b.member_count}</td>
                     <td className="py-3 pr-4 text-right">{b.recipe_count}</td>
                     <td className="py-3 pr-4 text-right">{b.brew_count}</td>
+                    <td className="py-3 pr-4 text-right whitespace-nowrap">
+                      {limitEdit?.id === b.id ? (
+                        <form className="inline-flex items-center gap-1" onSubmit={e => { e.preventDefault(); saveLimit(); }}>
+                          <label htmlFor={`photo-limit-${b.id}`} className="sr-only">{t('photo_limit_label')}</label>
+                          <input id={`photo-limit-${b.id}`} name="photo_limit" type="number" min={0} max={5000} maxLength={4} autoFocus
+                            value={limitEdit.value} onChange={e => setLimitEdit({ id: b.id, value: e.target.value })}
+                            className="w-20 px-2 py-1 border border-stone-200 rounded-lg text-right" />
+                          <button type="submit" aria-label={t('save_btn')} title={t('save_btn')} className="px-2 text-green-700"><i className="fas fa-check" aria-hidden="true"></i></button>
+                          <button type="button" onClick={() => setLimitEdit(null)} aria-label={t('cancel_btn')} title={t('cancel_btn')} className="px-2 text-stone-400"><i className="fas fa-times" aria-hidden="true"></i></button>
+                        </form>
+                      ) : photos[b.id] ? (
+                        <button type="button" onClick={() => setLimitEdit({ id: b.id, value: String(photos[b.id].limit) })}
+                          title={t('photo_limit_label')} aria-label={`${t('photo_limit_label')}: ${b.name}`} className="hover:text-amber-700">
+                          {photos[b.id].count}/{photos[b.id].limit} <i className="fas fa-pen text-[10px] text-stone-300" aria-hidden="true"></i>
+                        </button>
+                      ) : '-'}
+                    </td>
                     <td className="py-3 pr-4 whitespace-nowrap">{date(b.created_at)}</td>
                     <td className="py-3 pr-4 whitespace-nowrap">{date(b.last_sign_in)}</td>
                     <td className="py-3 text-right">

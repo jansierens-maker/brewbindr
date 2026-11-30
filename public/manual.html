@@ -689,6 +689,13 @@ details .details-body { padding: 0 16px 14px; font-size: 13.5px; }
           <li><strong>Edit and delete</strong> — your own notes; brewery admins and brewmasters can change or delete all notes of the brewery.</li>
           <li><strong>Taster names</strong> — your display name from <a href="#settings">Settings</a>, else the part of your e-mail before the @.</li>
         </ul>
+        <h3>Photo of the glass</h3>
+        <ul class="doc-list">
+          <li><strong>Add</strong> — <b>Take photo</b> opens the camera on a phone or tablet (also in the installed app), <b>From gallery</b> picks an existing photo; on a computer you can also drag a photo onto the field. Up to 3 photos per note.</li>
+          <li><strong>Small and private</strong> — the app resizes the photo to at most 1600 pixels before uploading (usually 150–300 kB) and removes the location and other camera data. Only members of your brewery see the photos; guests without an account do not, not even on public recipes. The photos are saved when you save the note.</li>
+          <li><strong>Estimate colour</strong> <i class="fas fa-palette" style="font-size:11px"></i> — the AI estimates the colour (in EBC or SRM, as in your settings), clarity and head, next to the recipe's colour. <b>Add to the note</b> puts it in your comments. Light and glass affect the result: take the photo in daylight, against a white background. Counts towards your daily AI limit.</li>
+          <li><strong>Limit</strong> — each brewery can keep 200 photos; <a href="#settings">Settings → Brewery</a> shows how many are used. Deleting a note deletes its photos. Photos are not in the brewery backup yet.</li>
+        </ul>
         <h3>AI tasting analysis</h3>
         <div class="steps">
           <div class="step"><div><b>Write your comments</b> — be specific: "banana esters dominate, bitterness lower than expected, slightly thin body".</div></div>
@@ -880,7 +887,7 @@ details .details-body { padding: 0 16px 14px; font-size: 13.5px; }
         <p>Everyone can <b>Export</b> the list (or the ticked items) as JSON with all translations, or as BeerXML for other brewing programs. Administrators can <b>Import</b> such a JSON file: you first see how many items are new, updated (same kind and name) or unchanged, and only <b>Apply</b> saves them. With <b>New</b> an administrator adds a public item directly, and <b>Translate selection</b> opens the translation tool under Admin with only the ticked items.</p>
         <div class="callout warn"><i class="fas fa-triangle-exclamation"></i><div>Approved content is visible to <b>every</b> user, including guests.</div></div>
         <h3>Breweries</h3>
-        <p>Under <b>Admin → Breweries</b> the app admin sees every brewery: its admins, number of members, recipes and brews, when it was created and when a member last signed in. <b>Delete</b> removes a brewery with everything under it: its members' accounts, recipes, brews, tasting notes, ingredients, stock, installations, mash and water profiles, beer styles, invitations and submitted items. Items already approved in the public library stay and become yours. To confirm, type the brewery's name. Your own brewery, and a brewery with an app admin among its members, cannot be deleted. This cannot be undone.</p>
+        <p>Under <b>Admin → Breweries</b> the app admin sees every brewery: its admins, number of members, recipes and brews, when it was created, when a member last signed in, and its photos against its limit (click the number to change the limit). <b>Delete</b> removes a brewery with everything under it: its members' accounts, recipes, brews, tasting notes, ingredients, stock, installations, mash and water profiles, beer styles, invitations and submitted items. Items already approved in the public library stay and become yours. To confirm, type the brewery's name. Your own brewery, and a brewery with an app admin among its members, cannot be deleted. This cannot be undone.</p>
       </div>
     </section>
 
@@ -1346,6 +1353,13 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
           <li><strong>Bewerken en verwijderen</strong> — je eigen notities; beheerders en brouwmeesters van de brouwerij kunnen alle notities aanpassen of verwijderen.</li>
           <li><strong>Namen van proevers</strong> — je weergavenaam uit <a href="#settings">Instellingen</a>, anders het deel van je e-mailadres vóór de @.</li>
         </ul>
+        <h3>Foto van het glas</h3>
+        <ul class="doc-list">
+          <li><strong>Toevoegen</strong> — <b>Foto nemen</b> opent de camera op een gsm of tablet (ook in de geïnstalleerde app), <b>Uit galerij</b> kiest een bestaande foto; op de computer kun je een foto ook op het vak slepen. Tot 3 foto's per notitie.</li>
+          <li><strong>Klein en privé</strong> — de app verkleint de foto tot hoogstens 1600 pixels voor het opladen (meestal 150–300 kB) en wist de locatie en andere cameragegevens. Alleen leden van je brouwerij zien de foto's; gasten zonder account niet, ook niet bij publieke recepten. De foto's worden bewaard als je de notitie bewaart.</li>
+          <li><strong>Kleur schatten</strong> <i class="fas fa-palette" style="font-size:11px"></i> — de AI schat de kleur (in EBC of SRM, zoals in je instellingen), de helderheid en het schuim, naast de kleur van het recept. <b>In de notitie zetten</b> voegt dat toe aan je commentaar. Licht en glas beïnvloeden het resultaat: fotografeer bij daglicht, tegen een witte achtergrond. Telt mee voor je AI-daglimiet.</li>
+          <li><strong>Limiet</strong> — elke brouwerij kan 200 foto's bewaren; <a href="#settings">Instellingen → Brouwerij</a> toont hoeveel er gebruikt zijn. Een notitie verwijderen verwijdert ook haar foto's. Foto's zitten nog niet in de brouwerijbackup.</li>
+        </ul>
         <h3>Proefanalyse met AI</h3>
         <div class="steps">
           <div class="step"><div><b>Schrijf je commentaar</b> — wees concreet: "banaanesters overheersen, minder bitter dan verwacht, wat dun".</div></div>
@@ -1545,7 +1559,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <p>Iedereen kan de lijst (of de aangevinkte items) <b>exporteren</b> als JSON met alle vertalingen, of als BeerXML voor andere brouwprogramma's. Beheerders kunnen zo'n JSON-bestand <b>importeren</b>: je ziet eerst hoeveel items nieuw, bijgewerkt (zelfde soort en naam) of ongewijzigd zijn, en pas <b>Toepassen</b> slaat ze op. Met <b>Nieuw</b> voegt een beheerder rechtstreeks een publiek item toe, en <b>Selectie vertalen</b> opent de vertaaltool onder Beheer met alleen de aangevinkte items.</p>
         <div class="callout warn"><i class="fas fa-triangle-exclamation"></i><div>Goedgekeurde inhoud is zichtbaar voor <b>iedereen</b>, ook voor gasten.</div></div>
         <h3>Brouwerijen</h3>
-        <p>Onder <b>Beheer → Brouwerijen</b> ziet de app-beheerder elke brouwerij: de beheerders, het aantal leden, recepten en brouwsels, wanneer ze aangemaakt werd en wanneer een lid zich het laatst aanmeldde. <b>Verwijderen</b> wist een brouwerij met alles eronder: de accounts van de leden, recepten, brouwsels, proefnotities, ingrediënten, voorraad, installaties, maisch- en waterprofielen, bierstijlen, uitnodigingen en ingediende items. Wat al goedgekeurd is in de publieke bibliotheek blijft staan en komt op jouw naam. Ter bevestiging typ je de naam van de brouwerij. Je eigen brouwerij, en een brouwerij met een app-beheerder als lid, kun je niet verwijderen. Dit kan niet ongedaan gemaakt worden.</p>
+        <p>Onder <b>Beheer → Brouwerijen</b> ziet de app-beheerder elke brouwerij: de beheerders, het aantal leden, recepten en brouwsels, wanneer ze aangemaakt werd, wanneer een lid zich het laatst aanmeldde, en haar foto's tegenover de limiet (klik op het getal om de limiet te wijzigen). <b>Verwijderen</b> wist een brouwerij met alles eronder: de accounts van de leden, recepten, brouwsels, proefnotities, ingrediënten, voorraad, installaties, maisch- en waterprofielen, bierstijlen, uitnodigingen en ingediende items. Wat al goedgekeurd is in de publieke bibliotheek blijft staan en komt op jouw naam. Ter bevestiging typ je de naam van de brouwerij. Je eigen brouwerij, en een brouwerij met een app-beheerder als lid, kun je niet verwijderen. Dit kan niet ongedaan gemaakt worden.</p>
       </div>
     </section>
 
@@ -1990,6 +2004,13 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
           <li><strong>Modifier et supprimer</strong> — vos propres notes ; les administrateurs et maîtres brasseurs de la brasserie peuvent modifier ou supprimer toutes les notes.</li>
           <li><strong>Noms des dégustateurs</strong> — votre nom affiché dans <a href="#settings">Paramètres</a>, sinon la partie de votre e-mail avant le @.</li>
         </ul>
+        <h3>Photo du verre</h3>
+        <ul class="doc-list">
+          <li><strong>Ajouter</strong> — <b>Prendre une photo</b> ouvre l'appareil photo sur un téléphone ou une tablette (aussi dans l'app installée), <b>Depuis la galerie</b> choisit une photo existante ; sur un ordinateur, vous pouvez aussi glisser une photo sur le champ. Jusqu'à 3 photos par note.</li>
+          <li><strong>Petite et privée</strong> — l'app réduit la photo à 1600 pixels au plus avant l'envoi (en général 150–300 ko) et supprime la localisation et les autres données de l'appareil. Seuls les membres de votre brasserie voient les photos ; les invités sans compte non, même pour les recettes publiques. Les photos sont enregistrées avec la note.</li>
+          <li><strong>Estimer la couleur</strong> <i class="fas fa-palette" style="font-size:11px"></i> — l'IA estime la couleur (en EBC ou SRM, selon vos paramètres), la limpidité et la mousse, à côté de la couleur de la recette. <b>Ajouter à la note</b> l'ajoute à vos commentaires. La lumière et le verre influencent le résultat : photographiez à la lumière du jour, sur fond blanc. Compte dans votre limite IA quotidienne.</li>
+          <li><strong>Limite</strong> — chaque brasserie peut garder 200 photos ; <a href="#settings">Paramètres → Brasserie</a> indique combien sont utilisées. Supprimer une note supprime ses photos. Les photos ne sont pas encore dans la sauvegarde de la brasserie.</li>
+        </ul>
         <h3>Analyse de dégustation par l'IA</h3>
         <div class="steps">
           <div class="step"><div><b>Rédigez votre commentaire</b> — soyez précis : « esters de banane dominants, moins amer que prévu, un peu mince ».</div></div>
@@ -2181,7 +2202,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <p>Chacun peut <b>Exporter</b> la liste (ou les éléments cochés) en JSON avec toutes les traductions, ou en BeerXML pour d'autres logiciels de brassage. Les administrateurs peuvent <b>Importer</b> un tel fichier JSON : vous voyez d'abord combien d'éléments sont nouveaux, mis à jour (même type et même nom) ou inchangés, et seul <b>Appliquer</b> les enregistre. Avec <b>Nouveau</b>, un administrateur ajoute directement un élément public, et <b>Traduire la sélection</b> ouvre l'outil de traduction sous Admin avec uniquement les éléments cochés.</p>
         <div class="callout warn"><i class="fas fa-triangle-exclamation"></i><div>Le contenu approuvé est visible par <b>tout le monde</b>, invités compris.</div></div>
         <h3>Brasseries</h3>
-        <p>Sous <b>Admin → Brasseries</b>, l'administrateur de l'application voit chaque brasserie : ses administrateurs, le nombre de membres, de recettes et de brassins, sa date de création et la dernière connexion d'un membre. <b>Supprimer</b> efface une brasserie avec tout ce qui en dépend : les comptes de ses membres, recettes, brassins, notes de dégustation, ingrédients, stock, installations, profils d'empâtage et d'eau, styles de bière, invitations et éléments soumis. Ce qui est déjà approuvé dans la bibliothèque publique reste et passe à votre nom. Pour confirmer, tapez le nom de la brasserie. Votre propre brasserie, et une brasserie dont un administrateur de l'application est membre, ne peuvent pas être supprimées. Cette action est irréversible.</p>
+        <p>Sous <b>Admin → Brasseries</b>, l'administrateur de l'application voit chaque brasserie : ses administrateurs, le nombre de membres, de recettes et de brassins, sa date de création, la dernière connexion d'un membre, et ses photos par rapport à sa limite (cliquez sur le nombre pour changer la limite). <b>Supprimer</b> efface une brasserie avec tout ce qui en dépend : les comptes de ses membres, recettes, brassins, notes de dégustation, ingrédients, stock, installations, profils d'empâtage et d'eau, styles de bière, invitations et éléments soumis. Ce qui est déjà approuvé dans la bibliothèque publique reste et passe à votre nom. Pour confirmer, tapez le nom de la brasserie. Votre propre brasserie, et une brasserie dont un administrateur de l'application est membre, ne peuvent pas être supprimées. Cette action est irréversible.</p>
       </div>
     </section>
 

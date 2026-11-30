@@ -1,8 +1,13 @@
-import React, { useState } from 'react';
-import { BrewLogEntry, Recipe, TastingNote } from '../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { BrewLogEntry, Photo, PhotoColourEstimate, Recipe, TastingNote } from '../types';
 import { GeminiService } from '../services/geminiService';
 import { useTranslation } from '../App';
 import { ageAtTasting, ageLabel, formatDate } from '../services/tasting';
+import { calculateRecipeStats, ebcToSrm, getSRMColor, srmToEbc } from '../services/calculations';
+import { useUser } from '../services/userContext';
+import { photoService } from '../services/photoService';
+import { estimateSummary, PHOTOS_PER_ITEM } from '../services/photos';
+import { PhotoChanges, PhotoDraft, PhotoField, photoChanges } from './PhotoField';
 
 interface TastingNotesProps {
   recipe: Recipe;
@@ -12,7 +17,9 @@ interface TastingNotesProps {
   myName: string;
   /** An existing note to edit; a new note is started when absent */
   initialNote?: TastingNote;
-  onSave: (note: TastingNote) => void;
+  /** Photos can be added (signed in, in a brewery) */
+  photosEnabled?: boolean;
+  onSave: (note: TastingNote, photos?: PhotoChanges) => void;
   onCancel: () => void;
 }
 
@@ -38,8 +45,9 @@ const RatingField: React.FC<{ label: string, value: number, onChange: (val: numb
 
 const today = () => new Date().toISOString().split('T')[0];
 
-const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumber, myName, initialNote, onSave, onCancel }) => {
+const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumber, myName, initialNote, photosEnabled, onSave, onCancel }) => {
   const { t, lang } = useTranslation();
+  const { preferences } = useUser();
   const [note, setNote] = useState<TastingNote>(() => initialNote ?? {
     id: crypto.randomUUID(),
     recipeId: recipe.id || '',
@@ -55,6 +63,94 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
   const [forGuest, setForGuest] = useState(!!initialNote?.guest_name);
   const [analyzing, setAnalyzing] = useState(false);
   const [gemini] = useState(() => new GeminiService());
+
+  // Photos of the glass: the stored ones, and the form's working copy (uploaded on save)
+  const [originalPhotos, setOriginalPhotos] = useState<Photo[]>([]);
+  const [photos, setPhotos] = useState<PhotoDraft[]>([]);
+  const [estimating, setEstimating] = useState<string | null>(null);
+  const [estimateError, setEstimateError] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!photosEnabled || !initialNote) return;
+    let live = true;
+    (async () => {
+      const list = await photoService.list('tasting_note', [initialNote.id]);
+      const urls = await photoService.urls(list, true);
+      if (!live) return;
+      setOriginalPhotos(list);
+      setPhotos(list.map(p => ({ key: p.id, photo: p, url: urls[p.id], ai: p.ai ?? null })));
+    })();
+    return () => { live = false; };
+  }, [photosEnabled, initialNote]);
+
+  // The colour the recipe aims for (its target, else the calculated colour), in SRM
+  const recipeSrm = useMemo(() => {
+    if (recipe.target?.color !== undefined) return recipe.target.color;
+    try { return calculateRecipeStats(recipe).color; } catch { return undefined; }
+  }, [recipe]);
+  const colourText = (ebc: number) => {
+    const ebcScale = preferences.colorScale === 'ebc';
+    const value = ebcScale ? Math.round(ebc) : Math.round(ebcToSrm(ebc) * 10) / 10;
+    return `${value.toLocaleString(lang === 'en' ? 'en-US' : lang === 'fr' ? 'fr-FR' : 'nl-NL')} ${ebcScale ? 'EBC' : 'SRM'}`;
+  };
+
+  const estimate = async (draft: PhotoDraft) => {
+    setEstimating(draft.key);
+    setEstimateError(prev => ({ ...prev, [draft.key]: '' }));
+    try {
+      let blob = draft.prepared?.blob;
+      if (!blob && draft.photo) {
+        const url = (await photoService.urls([draft.photo], false))[draft.photo.id];
+        if (url) blob = await (await fetch(url)).blob();
+      }
+      if (!blob) throw new Error('No photo');
+      const ai = await photoService.estimateColour(blob, recipeSrm !== undefined ? srmToEbc(recipeSrm) : undefined, recipe.style?.name);
+      setPhotos(prev => prev.map(d => (d.key === draft.key ? { ...d, ai } : d)));
+    } catch (error: any) {
+      console.error(error?.message);
+      const message = error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit' as any) : error?.code === 'NO_BEER' ? t('colour_no_beer') : t('colour_failed');
+      setEstimateError(prev => ({ ...prev, [draft.key]: message }));
+    } finally {
+      setEstimating(null);
+    }
+  };
+
+  const applyEstimate = (ai: PhotoColourEstimate) => {
+    const line = estimateSummary(ai, colourText(ai.ebc), k => t(k as any));
+    setNote(prev => {
+      if (prev.comments.includes(line)) return prev;
+      const comments = prev.comments ? `${prev.comments.trimEnd()}\n${line}` : line;
+      return { ...prev, comments: comments.slice(0, 2000) };
+    });
+  };
+
+  const renderEstimate = (draft: PhotoDraft) => {
+    const ai = draft.ai;
+    return (
+      <div className="space-y-2">
+        {ai ? (
+          <div className="p-3 rounded-lg border border-amber-200 bg-amber-50 text-xs text-stone-800 space-y-1">
+            <p className="font-bold">{t('colour_from_photo')} <span className="font-medium text-stone-500">({t(`colour_confidence_${ai.confidence}` as any)})</span></p>
+            <p className="flex flex-wrap items-center gap-x-2">
+              <span className="inline-block w-3.5 h-3.5 rounded border border-stone-300" style={{ backgroundColor: getSRMColor(ebcToSrm(ai.ebc)) }} aria-hidden="true"></span>
+              <b>{colourText(ai.ebc)}</b>
+              {recipeSrm !== undefined && <span className="text-amber-800">{t('colour_recipe').replace('{value}', colourText(srmToEbc(recipeSrm)))}</span>}
+            </p>
+            <p>{t(`clarity_${ai.clarity}` as any)} · {ai.head_colour !== 'none' && ai.head_texture !== 'none'
+              ? `${t('head_label')}: ${t(`head_texture_${ai.head_texture}` as any)}, ${t(`head_colour_${ai.head_colour}` as any)}`
+              : t('head_none')}</p>
+            <button type="button" onClick={() => applyEstimate(ai)} className="mt-1 px-3 py-1.5 rounded-lg bg-amber-500 text-white font-bold">{t('colour_use_in_note')}</button>
+          </div>
+        ) : (
+          <button type="button" onClick={() => estimate(draft)} disabled={estimating !== null}
+            className="w-full px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-xs font-bold flex items-center justify-center gap-2 disabled:opacity-50">
+            <i className={`fas ${estimating === draft.key ? 'fa-spinner fa-spin' : 'fa-palette'}`} aria-hidden="true"></i>
+            {estimating === draft.key ? t('colour_estimating') : t('colour_estimate_btn')}
+          </button>
+        )}
+        {estimateError[draft.key] && <p role="alert" className="text-xs font-bold text-red-600">{estimateError[draft.key]}</p>}
+      </div>
+    );
+  };
 
   const handleAnalyze = async () => {
     if (!note.comments) return;
@@ -76,7 +172,9 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
   const handleSave = () => {
     if (!canSave) return;
     const { guest_name, ...rest } = note;
-    onSave(forGuest ? { ...rest, guest_name: guestName } : rest);
+    const changes = photosEnabled ? photoChanges(originalPhotos, photos) : undefined;
+    const hasChanges = !!changes && (changes.add.length + changes.remove.length + changes.ai.length > 0);
+    onSave(forGuest ? { ...rest, guest_name: guestName } : rest, hasChanges ? changes : undefined);
   };
 
   const age = ageLabel(ageAtTasting(note, brewLog), t);
@@ -165,6 +263,13 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
                 {note.comments.length}/2000
               </div>
             </div>
+            {photosEnabled && (
+              <div className="pt-2 space-y-2">
+                <PhotoField id="tasting-photo" label={t('photo_glass')} drafts={photos} onChange={setPhotos}
+                  max={PHOTOS_PER_ITEM.tasting} renderExtra={renderEstimate} />
+                {photos.length === 0 && <p className="text-xs text-stone-500">{t('photo_glass_tip')}</p>}
+              </div>
+            )}
             <button
               type="button"
               onClick={handleAnalyze}

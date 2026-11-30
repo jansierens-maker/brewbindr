@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useUser } from '../services/userContext';
+import PhotoUsage from './PhotoUsage';
 import { useTranslation } from '../App';
 import BackupRestore from './BackupRestore';
 import { breweryService } from '../services/breweryService';
@@ -192,6 +193,8 @@ const BrewerySettings: React.FC = () => {
             </div>
           </div>
         )}
+
+        {profile?.brewery_id && <PhotoUsage breweryId={profile.brewery_id} />}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
