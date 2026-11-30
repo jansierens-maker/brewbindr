@@ -16,9 +16,12 @@ CREATE POLICY "Users can insert own profile" ON public.profiles FOR INSERT
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE
   USING ((select auth.uid()) = id)
+  -- The role stays what it was. A subquery on profiles here would recurse now that the
+  -- select policies on profiles use (select ...); is_admin() reads the same column, and
+  -- role can only be 'admin' or 'user'.
   WITH CHECK (
     (select auth.uid()) = id
-    AND role = (SELECT p.role FROM public.profiles p WHERE p.id = (select auth.uid()))
+    AND role = (CASE WHEN (select public.is_admin()) THEN 'admin' ELSE 'user' END)
   );
 
 DROP POLICY IF EXISTS "Admins can view all profiles" ON public.profiles;

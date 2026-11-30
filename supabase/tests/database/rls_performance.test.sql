@@ -1,7 +1,7 @@
 -- Review #224: auth.uid() once per query in RLS, and indexes on the foreign keys
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgtap WITH SCHEMA extensions;
-SELECT plan(8);
+SELECT plan(9);
 
 -- No policy on profiles or tasting_notes calls auth.uid() per row any more
 SELECT is(
@@ -30,10 +30,17 @@ SELECT is((SELECT count(*)::int FROM profiles WHERE id = '00000000-0000-0000-000
 SELECT lives_ok(
   $$UPDATE profiles SET preferences = preferences WHERE id = auth.uid()$$,
   'a user can update their own profile');
-SELECT is(
-  (WITH u AS (UPDATE profiles SET preferences = preferences WHERE id = '00000000-0000-0000-0000-0000000000d1' RETURNING 1)
-   SELECT count(*)::int FROM u),
-  0, 'a user cannot update another user''s profile');
+DO $$
+DECLARE n INT;
+BEGIN
+  UPDATE profiles SET preferences = preferences WHERE id = '00000000-0000-0000-0000-0000000000d1';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('test.updated_other', n::text, true);
+END $$;
+SELECT is(current_setting('test.updated_other')::int, 0, 'a user cannot update another user''s profile');
+SELECT throws_ok(
+  $$UPDATE profiles SET role = 'admin' WHERE id = auth.uid()$$,
+  'P0001', 'Only admins can change user roles', 'a user cannot make themselves app admin');
 RESET ROLE;
 
 SELECT * FROM finish();
