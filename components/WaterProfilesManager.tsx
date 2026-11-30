@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { displayName } from '../services/itemI18n';
 import TranslationsEditor from './TranslationsEditor';
+import ReviewNote from './ReviewNote';
 import { LibraryIngredient } from '../types';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
@@ -175,6 +176,7 @@ const WaterProfilesManager: React.FC<Props> = ({ library, onUpdate, canEdit, can
               <h4 className="font-black text-[var(--color-text)]">
                 {displayName(w, lang)}
                 {w.is_default && <span className="ml-2 align-middle text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full uppercase tracking-widest">{t('default_equipment_badge')}</span>}
+                <ReviewNote item={w} />
               </h4>
               <div className="flex gap-3">
                 {canAddToCollection && onAddToCollection && (

@@ -2,6 +2,7 @@
 import { displayName } from '../services/itemI18n';
 import React, { useState, useMemo, useDeferredValue } from 'react';
 import TranslationsEditor from './TranslationsEditor';
+import ReviewNote from './ReviewNote';
 import ListToolbar, { FilterChip, FilterRange, FilterSelect, rangeText } from './ListToolbar';
 import { IngredientFilters, IngredientSort, ingredientMatches, rangeField, sortIngredients, usedInRecipes } from '../services/filters';
 import { ebcToSrm, srmToEbc, roundTo } from '../services/calculations';
@@ -636,6 +637,7 @@ const IngredientLibrary: React.FC<LibraryProps> = ({
                       {displayName(item, lang) !== item.name && <p className="text-[10px] font-bold text-[var(--color-text-xmuted)] -mt-0.5">{item.name}</p>}
                       {item.status === 'approved' && <span className="text-[8px] font-black text-green-600 uppercase tracking-widest mt-1"><i className="fas fa-check-circle mr-1" aria-hidden="true"></i>{t('public_library')}</span>}
                       {item.status === 'submitted' && <span className="text-[8px] font-black text-[var(--color-accent)] uppercase tracking-widest mt-1"><i className="fas fa-clock mr-1" aria-hidden="true"></i>{t('pending_review')}</span>}
+                      <ReviewNote item={item} />
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-2 text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)]">

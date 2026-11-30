@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LibraryIngredient } from '../../types';
 import {
-  SECTION_TYPES, completeIn, groupField, groupValues, libraryItemMatches, mashMinutes, missingTranslation,
+  SECTION_TYPES, completeIn, mergeSubmission, groupField, groupValues, libraryItemMatches, mashMinutes, missingTranslation,
   sectionOf, sortLibraryItems, valueField,
 } from '../../services/libraryTypes';
 
@@ -68,5 +68,19 @@ describe('public library types', () => {
     expect(sortLibraryItems(items, 'name', 'nl').map(i => i.name)).toEqual(['Pilsner', 'Carafa', 'Munich']);
     expect(sortLibraryItems(items, 'value_desc', 'en').map(i => i.name)).toEqual(['Munich', 'Pilsner', 'Carafa']);
     expect(sortLibraryItems(items, 'value_asc', 'en').map(i => i.name)).toEqual(['Pilsner', 'Munich', 'Carafa']);
+  });
+
+  it('merges a submission into a public item: own values kept, gaps filled, names become aliases', () => {
+    const pub = item('Saaz', 'hop', { id: 'p', user_id: 'admin', alpha: 3.5, aliases: ['Zatec'], i18n: { nl: { notes: 'Edel' } } });
+    const sub = item('Saaz (CZ)', 'hop', { id: 's', user_id: 'brewery', status: 'submitted', alpha: 3.8, form: 'pellet', names: { nl: 'Saaz' }, aliases: ['Žatecký'], i18n: { nl: { notes: 'Anders' }, fr: { notes: 'Noble' } } });
+    const merged = mergeSubmission(pub, sub);
+    expect(merged.id).toBe('p');
+    expect(merged.user_id).toBe('admin');
+    expect(merged.status).toBe('approved');
+    expect(merged.name).toBe('Saaz');
+    expect(merged.alpha).toBe(3.5);
+    expect(merged.form).toBe('pellet');
+    expect(merged.aliases).toEqual(['Zatec', 'Saaz (CZ)', 'Žatecký']);
+    expect(merged.i18n).toEqual({ nl: { notes: 'Edel' }, fr: { notes: 'Noble' } });
   });
 });

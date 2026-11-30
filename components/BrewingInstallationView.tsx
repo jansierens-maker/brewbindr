@@ -10,6 +10,7 @@ import { findPrivateIngredient } from '../services/duplicates';
 import { supabaseService } from '../services/supabaseService';
 import { equipmentCapacity, isPrivateItem } from '../services/calculations';
 import WaterProfilesManager from './WaterProfilesManager';
+import ReviewNote from './ReviewNote';
 import { EQUIPMENT_PRESETS, presetToItem } from '../services/equipmentPresets';
 
 interface Props {
@@ -319,6 +320,7 @@ const BrewingInstallationView: React.FC<Props> = ({ section = 'equipment', scope
                     <h4 className="font-black text-xl text-[var(--color-text)] leading-tight pr-12">{displayName(item, lang)}</h4>
                     {item.equipment_type && <span className="text-[10px] font-black text-[var(--color-accent-dark)] uppercase tracking-widest mt-1 inline-block">{t(item.equipment_type as any)}</span>}
                     {activeTab === 'equipment' && item.is_default && <span className="ml-2 text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full uppercase tracking-widest inline-block">{t('default_equipment_badge')}</span>}
+                    <ReviewNote item={item} />
                 </div>
 
                 {activeTab === 'equipment' ? (

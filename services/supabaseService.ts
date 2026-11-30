@@ -346,7 +346,8 @@ export const supabaseService = {
     const tables = ['recipes', 'fermentables', 'hops', 'cultures', 'styles', 'miscs', 'mash_profiles', 'equipment', 'waters'];
 
     try {
-      const requests = tables.map(t => client.from(t).select('data, user_id, status').eq('status', 'submitted'));
+      const requests = tables.map(t => client.from(t).select('id, data, user_id, brewery_id, status').eq('status', 'submitted'));
+      const typeOf = (table: string) => Object.keys(TABLE_MAP).find(k => TABLE_MAP[k] === table);
       const responses = await Promise.all(requests);
 
       const pending: any[] = [];
@@ -354,6 +355,9 @@ export const supabaseService = {
         if (res.data) {
           pending.push(...res.data.map(r => ({
             ...r.data,
+            ...(r.id ? { id: r.id } : {}),
+            ...(tables[idx] !== 'recipes' && !r.data?.type ? { type: typeOf(tables[idx]) } : {}),
+            ...(r.brewery_id ? { brewery_id: r.brewery_id } : {}),
             user_id: r.user_id,
             status: r.status,
             _table: tables[idx]
@@ -367,7 +371,12 @@ export const supabaseService = {
     }
   },
 
-  async updateItemStatus(id: string, type: string, status: 'private' | 'submitted' | 'approved', tableOverride?: string) {
+  /**
+   * Sets the status of a recipe or library item (in the column and in its data). `dataPatch`
+   * is merged into the data in the same update, e.g. the review note of a rejected submission;
+   * a key set to null is removed.
+   */
+  async updateItemStatus(id: string, type: string, status: 'private' | 'submitted' | 'approved', tableOverride?: string, dataPatch?: Record<string, unknown>) {
     const client = supabase;
     const table = tableOverride || TABLE_MAP[type] || type;
     if (!client || !table) return;
@@ -375,7 +384,8 @@ export const supabaseService = {
     // Fetch current data to update the status inside the jsonb too
     const { data: item } = await client.from(table).select('data, user_id').eq('id', id).single();
     if (item) {
-      const newData = { ...item.data, status };
+      const newData: Record<string, unknown> = { ...item.data, ...dataPatch, status };
+      for (const [k, v] of Object.entries(dataPatch ?? {})) if (v === null) delete newData[k];
       return client.from(table).update({
         status: status,
         data: newData

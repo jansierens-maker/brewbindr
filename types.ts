@@ -55,6 +55,15 @@ export interface Invitation {
   last_sent_at?: string | null;
 }
 
+export interface LibraryReview {
+  /** 'rejected': not published; 'merged': its data was added to an existing public item */
+  outcome: 'rejected' | 'merged';
+  note?: string;
+  /** Name of the public item it was merged into */
+  into?: string;
+  at: string;
+}
+
 export interface LibraryIngredient {
   id: string;
   user_id?: string;
@@ -67,6 +76,8 @@ export interface LibraryIngredient {
   names?: Partial<Record<'nl' | 'fr' | 'en', string>>;
   /** Other spellings, in any language, also matched when importing and searching */
   aliases?: string[];
+  /** Outcome of the last review of a submission to the public library, shown to the brewery */
+  review?: LibraryReview;
   /** Descriptions per language; the plain fields are the fallback */
   i18n?: Partial<Record<'nl' | 'fr' | 'en', Partial<Record<'description' | 'profile' | 'examples' | 'notes' | 'use_for', string>>>>;
   type: string; // 'fermentable' | 'hop' | 'culture' | 'mash_profile' | 'misc' | 'style'

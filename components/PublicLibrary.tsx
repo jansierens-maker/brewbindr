@@ -1,19 +1,20 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
-import type { LibraryIngredient } from '../types';
+import type { LibraryIngredient, LibraryReview } from '../types';
 import type { TranslationKey } from '../services/i18n';
 import { ITEM_LANGS, displayName } from '../services/itemI18n';
 import { canManageLibrary } from '../services/permissions';
 import { supabaseService } from '../services/supabaseService';
-import { findPrivateIngredient, isUniqueViolation, nameKey } from '../services/duplicates';
+import { findPrivateIngredient, isUniqueViolation, nameKey, sharesName } from '../services/duplicates';
 import { ebcToSrm, roundTo, srmToEbc } from '../services/calculations';
 import {
-  SECTION_TYPES, TYPE_LABEL, completeIn, groupField, groupValues, libraryItemMatches, sortLibraryItems, valueField,
+  SECTION_TYPES, TYPE_LABEL, completeIn, groupField, groupValues, libraryItemMatches, mergeSubmission, sortLibraryItems, valueField,
   type LibraryFilters, type LibraryItemType, type LibrarySection, type LibrarySort,
 } from '../services/libraryTypes';
 import ListToolbar, { FilterChip, FilterRange, FilterSelect, rangeText } from './ListToolbar';
 import LibraryItemPanel from './LibraryItemPanel';
+import SubmissionPanel from './SubmissionPanel';
 import { factLine, itemFacts } from './libraryFacts';
 
 interface Props {
@@ -29,7 +30,15 @@ interface Props {
   /** Open with this search and type tab, e.g. from the global search */
   initialQuery?: string;
   initialType?: string;
+  /** App admin: library items submitted for review (of every type) */
+  submissions?: LibraryIngredient[];
+  /** After a review: load the submissions again */
+  onReviewed?: () => void;
+  /** Open on the submissions (from the admin overview) */
+  initialMode?: 'published' | 'submitted';
 }
+
+type Mode = 'published' | 'submitted';
 
 /**
  * The public library, the same for every kind of item (ingredients, mash profiles, styles,
@@ -37,14 +46,17 @@ interface Props {
  * panel to read an item and, for the app admin, to edit, unpublish or delete it. What
  * differs per type comes from services/libraryTypes.
  */
-const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedId, onSelect, dataLoaded, initialQuery = '', initialType }) => {
+const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedId, onSelect, dataLoaded, initialQuery = '', initialType, submissions = [], onReviewed, initialMode = 'published' }) => {
   const { t, lang } = useTranslation();
   const { user, profile, breweryRole, isAdmin, preferences } = useUser();
   const canAdd = !!user && canManageLibrary({ breweryRole, isAdmin });
   const canSelect = canAdd || isAdmin;
 
   const types = SECTION_TYPES[section];
-  const selectedItem = selectedId ? library.find(i => i.id === selectedId && i.status === 'approved' && types.includes(i.type as LibraryItemType)) : undefined;
+  const pending = useMemo(() => (isAdmin ? submissions.filter(i => types.includes(i.type as LibraryItemType)) : []), [isAdmin, submissions, types]);
+  const selectedSubmission = selectedId ? pending.find(i => i.id === selectedId) : undefined;
+  const selectedItem = selectedSubmission ?? (selectedId ? library.find(i => i.id === selectedId && i.status === 'approved' && types.includes(i.type as LibraryItemType)) : undefined);
+  const [mode, setMode] = useState<Mode>(selectedSubmission || (initialMode === 'submitted' && isAdmin) ? 'submitted' : 'published');
   const [type, setType] = useState<LibraryItemType>(
     (selectedItem && types.includes(selectedItem.type as LibraryItemType) ? selectedItem.type : types.includes(initialType as LibraryItemType) ? initialType : types[0]) as LibraryItemType,
   );
@@ -62,7 +74,12 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
   // An item opened from elsewhere (back/forward, a link) shows its own tab
   useEffect(() => {
     if (selectedItem && selectedItem.type !== type && types.includes(selectedItem.type as LibraryItemType)) setType(selectedItem.type as LibraryItemType);
+    if (selectedItem) setMode(selectedSubmission ? 'submitted' : 'published');
   }, [selectedItem?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Opened on the submissions: start on a type that has some
+  useEffect(() => {
+    if (initialMode === 'submitted' && !initialType && pending.length && !pending.some(i => i.type === type)) setType(pending[0].type as LibraryItemType);
+  }, [pending.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = valueField(type);
   const group = groupField(type);
@@ -71,7 +88,13 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
   const toShown = (v?: number) => (v === undefined ? undefined : ebc ? roundTo(srmToEbc(v), 0) : v);
   const fromShown = (v?: number) => (v === undefined ? undefined : ebc ? ebcToSrm(v) : v);
 
-  const ofType = useMemo(() => library.filter(i => i.status === 'approved' && i.type === type), [library, type]);
+  const ofType = useMemo(
+    () => (mode === 'submitted' ? pending.filter(i => i.type === type) : library.filter(i => i.status === 'approved' && i.type === type)),
+    [library, pending, type, mode],
+  );
+  const published = useMemo(() => library.filter(i => i.status === 'approved' && i.type === type), [library, type]);
+  /** The public item a submission shares a name with */
+  const duplicateOf = (sub: LibraryIngredient) => published.find(p => p.type === sub.type && sharesName(p, sub));
   const shown = useMemo(
     () => sortLibraryItems(ofType.filter(i => libraryItemMatches(i, deferredQuery, filters)), sort, lang),
     [ofType, deferredQuery, filters, sort, lang],
@@ -159,8 +182,67 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
     return null;
   };
 
+  // ---- Reviewing submissions (app admin) ----
+
+  const reviewed = (id: string, patch: Partial<LibraryIngredient>) => {
+    // A submission of the admin's own brewery is also in the local list
+    onReplace(library.map(i => (i.id === id ? { ...i, ...patch } : i)));
+    onSelect(undefined);
+    onReviewed?.();
+  };
+  const reviewOf = (outcome: LibraryReview['outcome'], note: string, into?: string): LibraryReview =>
+    ({ outcome, at: new Date().toISOString(), ...(note ? { note } : {}), ...(into ? { into } : {}) });
+
+  /** Publish a submission, with the admin's changes if any. */
+  const approve = async (item: LibraryIngredient): Promise<string | null> => {
+    if (!isAdmin) return t('admin_action_failed');
+    if (library.some(i => i.id !== item.id && i.type === item.type && i.status === 'approved' && nameKey(i.name) === nameKey(item.name))) return t('public_name_taken');
+    const original = pending.find(i => i.id === item.id);
+    if (original && JSON.stringify(original) !== JSON.stringify(item)) {
+      const { _table: _t, ...data } = item as LibraryIngredient & { _table?: string };
+      const saved = await supabaseService.saveLibraryIngredient({ ...data, status: 'submitted' }, item.user_id, item.brewery_id ?? undefined);
+      if (saved?.error) return isUniqueViolation(saved.error) ? t('public_name_taken') : `${t('save_failed')}: ${saved.error.message}`;
+    }
+    const result = await supabaseService.updateItemStatus(item.id, item.type, 'approved', undefined, { review: null });
+    if (result?.error) return isUniqueViolation(result.error) ? t('public_name_taken') : `${t('admin_action_failed')}: ${result.error.message}`;
+    const { _table: _t, review: _r, ...published } = item as LibraryIngredient & { _table?: string };
+    onReplace([...library.filter(i => i.id !== item.id), { ...published, status: 'approved' }]);
+    onSelect(undefined);
+    onReviewed?.();
+    show(t('lib_review_approved').replace('{name}', displayName(item, lang)));
+    return null;
+  };
+
+  /** Add what a submission brings to the public item with the same name; the submission goes back to its brewery. */
+  const merge = async (submission: LibraryIngredient, into: LibraryIngredient, note: string): Promise<string | null> => {
+    if (!isAdmin || !user?.id) return t('admin_action_failed');
+    const merged = mergeSubmission(into, submission);
+    const saved = await supabaseService.saveLibraryIngredient(merged, merged.user_id || user.id, merged.brewery_id ?? undefined);
+    if (saved?.error) return `${t('save_failed')}: ${saved.error.message}`;
+    const review = reviewOf('merged', note, into.name);
+    const result = await supabaseService.updateItemStatus(submission.id, submission.type, 'private', undefined, { review });
+    onReplace(library.map(i => (i.id === merged.id ? merged : i.id === submission.id ? { ...i, status: 'private', review } : i)));
+    if (result?.error) return `${t('admin_action_failed')}: ${result.error.message}`;
+    onSelect(undefined);
+    onReviewed?.();
+    show(t('lib_review_merged').replace('{name}', displayName(into, lang)));
+    return null;
+  };
+
+  /** Back to the brewery, with the reason. */
+  const reject = async (submission: LibraryIngredient, note: string): Promise<string | null> => {
+    if (!isAdmin) return t('admin_action_failed');
+    const review = reviewOf('rejected', note);
+    const result = await supabaseService.updateItemStatus(submission.id, submission.type, 'private', undefined, { review });
+    if (result?.error) return `${t('admin_action_failed')}: ${result.error.message}`;
+    reviewed(submission.id, { status: 'private', review });
+    show(t('lib_review_rejected').replace('{name}', displayName(submission, lang)));
+    return null;
+  };
+
   // ---- Rendering ----
 
+  const selecting = canSelect && mode === 'published';
   const allPicked = shown.length > 0 && shown.every(i => picked.includes(i.id));
   const pickedItems = library.filter(i => picked.includes(i.id));
   const typeLabel = (ty: LibraryItemType) => t(TYPE_LABEL[ty]);
@@ -170,10 +252,24 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
     <div className="space-y-4">
       {types.length > 1 && (
         <div role="tablist" aria-label={t('ingredients_header')} className="flex flex-wrap gap-1">
-          {types.map(ty => (
-            <button key={ty} type="button" role="tab" aria-selected={type === ty} onClick={() => switchType(ty)}
-              className={`px-4 py-2 rounded-[var(--radius-sm)] text-xs font-bold transition-all ${type === ty ? 'bg-[var(--color-accent)] text-white shadow' : 'bg-[var(--color-bg)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
-              {typeLabel(ty)}
+          {types.map(ty => {
+            const waiting = mode === 'submitted' ? pending.filter(i => i.type === ty).length : 0;
+            return (
+              <button key={ty} type="button" role="tab" aria-selected={type === ty} onClick={() => switchType(ty)}
+                className={`px-4 py-2 rounded-[var(--radius-sm)] text-xs font-bold transition-all ${type === ty ? 'bg-[var(--color-accent)] text-white shadow' : 'bg-[var(--color-bg)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}`}>
+                {typeLabel(ty)}{waiting > 0 && <span className="ml-1.5 tabular-nums">({waiting})</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {isAdmin && (
+        <div role="group" aria-label={t('lib_review_mode')} className="inline-flex rounded-[var(--radius-sm)] border border-[var(--color-border)] overflow-hidden bg-[var(--color-bg)]">
+          {(['published', 'submitted'] as Mode[]).map(m => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setPicked([]); if (selectedId) onSelect(undefined); if (m === 'submitted' && pending.length && !pending.some(i => i.type === type)) setType(pending[0].type as LibraryItemType); }}
+              className={`px-3 py-2 text-xs font-bold border-r last:border-r-0 border-[var(--color-border)] ${mode === m ? 'bg-[var(--color-text)] text-white' : 'text-[var(--color-text-muted)] hover:bg-[var(--color-bg-hover)]'}`}>
+              {t(m === 'published' ? 'lib_mode_published' : 'lib_mode_submitted')} <span className="tabular-nums">{m === 'published' ? library.filter(i => i.status === 'approved' && types.includes(i.type as LibraryItemType)).length : pending.length}</span>
             </button>
           ))}
         </div>
@@ -210,7 +306,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
         {notice && <p role="status" className="text-xs font-bold text-[var(--color-accent-dark)]">{notice}</p>}
       </div>
 
-      {canSelect && picked.length > 0 && (
+      {selecting && picked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-[var(--radius-sm)] border border-[var(--color-accent)] bg-[var(--color-accent-light)]">
           <span className="text-[11px] font-black uppercase tracking-widest text-[var(--color-text)] mr-1">{picked.length} {t('selected')}</span>
           {canAdd && <button type="button" className={barBtn} onClick={() => addToBrewery(pickedItems)}><i className="fas fa-plus mr-1.5" aria-hidden="true"></i>{t('lib_add_to_brewery')}</button>}
@@ -226,7 +322,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
             <p className="py-16 text-center text-sm font-medium text-[var(--color-text-xmuted)]">{t('lib_no_items')}</p>
           ) : (
             <ul>
-              {canSelect && (
+              {selecting && (
                 <li className="flex items-center gap-3 px-4 py-2 bg-[var(--color-bg-subtle)] border-b border-[var(--color-border)]">
                   <input id={`public_pick_all_${section}`} name="pick_all" type="checkbox" className="w-4 h-4 accent-[var(--color-accent)]" checked={allPicked}
                     onChange={() => setPicked(allPicked ? picked.filter(id => !shown.some(i => i.id === id)) : [...new Set([...picked, ...shown.map(i => i.id)])])} />
@@ -239,7 +335,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
                 const isPicked = picked.includes(item.id);
                 return (
                   <li key={item.id} className={`flex items-center gap-3 px-4 border-b border-[var(--color-border)] last:border-b-0 ${open ? 'bg-[var(--color-accent-light)] shadow-[inset_3px_0_0_var(--color-accent)]' : isPicked ? 'bg-[var(--color-bg-subtle)]' : 'hover:bg-[var(--color-bg-subtle)]'}`}>
-                    {canSelect && (
+                    {selecting && (
                       <>
                         <label htmlFor={`public_pick_${item.id}`} className="sr-only">{t('lib_select_item').replace('{name}', name)}</label>
                         <input id={`public_pick_${item.id}`} name={`pick_${item.id}`} type="checkbox" className="w-4 h-4 shrink-0 accent-[var(--color-accent)]" checked={isPicked}
@@ -253,12 +349,18 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
                         {name !== item.name && <span className="block text-[11px] text-[var(--color-text-xmuted)] truncate">{item.name}</span>}
                       </span>
                       <span className="hidden sm:block text-xs text-[var(--color-text-muted)] truncate tabular-nums">{factLine(itemFacts(item, t, lang, preferences), t)}</span>
-                      {isAdmin ? <span className="flex gap-1 justify-end" aria-label={ITEM_LANGS.map(l => t(completeIn(item, l) ? 'lib_lang_complete' : 'lib_lang_missing').replace('{lang}', l.toUpperCase())).join(', ')}>
+                      {mode === 'submitted' ? (
+                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${duplicateOf(item) ? 'bg-red-50 text-red-600' : 'bg-[var(--color-accent-light)] text-[var(--color-accent-dark)]'}`}>
+                          {duplicateOf(item) ? t('lib_review_like').replace('{name}', displayName(duplicateOf(item)!, lang)) : t('lib_review_new')}
+                        </span>
+                      ) : !isAdmin ? <span /> : (
+                      <span className="flex gap-1 justify-end" aria-label={ITEM_LANGS.map(l => t(completeIn(item, l) ? 'lib_lang_complete' : 'lib_lang_missing').replace('{lang}', l.toUpperCase())).join(', ')}>
                         {item.name_kind === 'product' && <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[var(--color-bg-hover)] text-[var(--color-text-muted)]" title={t('tr_product')}>{t('tr_product_short')}</span>}
                         {ITEM_LANGS.map(l => (
                           <span key={l} aria-hidden="true" className={`text-[9px] font-black px-1.5 py-0.5 rounded ${completeIn(item, l) ? 'bg-green-50 text-green-700' : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-xmuted)] line-through'}`}>{l.toUpperCase()}</span>
                         ))}
-                      </span> : <span />}
+                      </span>
+                      )}
                     </button>
                   </li>
                 );
@@ -266,7 +368,17 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
             </ul>
           )}
         </div>
-        {selectedItem && (
+        {selectedSubmission && (
+          <SubmissionPanel
+            submission={selectedSubmission}
+            existing={duplicateOf(selectedSubmission)}
+            onClose={() => onSelect(undefined)}
+            onApprove={approve}
+            onMerge={merge}
+            onReject={reject}
+          />
+        )}
+        {selectedItem && !selectedSubmission && (
           <LibraryItemPanel
             item={selectedItem}
             canEdit={isAdmin}
