@@ -8,6 +8,7 @@ import BackupRestore from './BackupRestore';
 import ConnectionDetails from './ConnectionDetails';
 import AdminTranslations from './AdminTranslations';
 import type { LibraryIngredient } from '../types';
+import { TYPE_LABEL, type LibraryItemType } from '../services/libraryTypes';
 
 interface AdminViewProps {
   onUrlImport: () => void;
@@ -15,6 +16,8 @@ interface AdminViewProps {
   pendingSubmissions: any[];
   /** Keys of items already in the public library (see services/duplicates) */
   publicKeys?: Set<string>;
+  /** Open the public library on the submissions of a type */
+  onReviewLibrary?: (type: string) => void;
   onApprove: (id: string, type: string, table?: string) => void;
   onReject: (id: string, type: string, table?: string) => void;
   /** Loads all data again (connection details); true when it worked */
@@ -29,6 +32,7 @@ const AdminView: React.FC<AdminViewProps> = ({
   importStatus,
   pendingSubmissions,
   publicKeys,
+  onReviewLibrary,
   onApprove,
   onReject,
   onResync,
@@ -37,6 +41,11 @@ const AdminView: React.FC<AdminViewProps> = ({
 }) => {
   const { t } = useTranslation();
   const { isAdmin } = useUser();
+  // Recipes are reviewed here; library items in the public library itself, with an overview here
+  const recipeSubmissions = pendingSubmissions.filter(p => p._table === 'recipes');
+  const libraryCounts = Object.entries(pendingSubmissions.filter(p => p._table !== 'recipes')
+    .reduce<Record<string, number>>((acc, p) => ({ ...acc, [p.type]: (acc[p.type] ?? 0) + 1 }), {}))
+    .sort(([a], [b]) => a.localeCompare(b));
 
   return (
     <div className="space-y-12 animate-in fade-in duration-500">
@@ -55,11 +64,23 @@ const AdminView: React.FC<AdminViewProps> = ({
           </div>
 
           <div className="space-y-4">
-            {pendingSubmissions.length === 0 ? (
+            {libraryCounts.length > 0 && onReviewLibrary && (
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {libraryCounts.map(([type, n]) => (
+                  <li key={type} className="flex items-center justify-between gap-3 p-4 bg-[var(--color-accent-light)] rounded-2xl border border-[var(--color-accent)]">
+                    <span className="font-black text-stone-900">{t(TYPE_LABEL[type as LibraryItemType] ?? 'public_library')} <span className="tabular-nums">({n})</span></span>
+                    <button type="button" onClick={() => onReviewLibrary(type)} className="px-4 py-2 bg-stone-900 text-white rounded-xl font-bold text-xs hover:opacity-90">
+                      {t('lib_review_open')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {recipeSubmissions.length === 0 && libraryCounts.length === 0 ? (
               <p className="text-center py-10 text-stone-400 font-bold italic border-2 border-dashed border-stone-50 rounded-2xl">{t('no_pending_submissions')}</p>
             ) : (
               <div className="grid grid-cols-1 gap-4">
-                {pendingSubmissions.map((item, idx) => (
+                {recipeSubmissions.map((item, idx) => (
                   <div key={idx} className="flex items-center justify-between p-6 bg-stone-50 rounded-2xl border border-stone-100 group">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2 mb-1">

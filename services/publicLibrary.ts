@@ -8,7 +8,7 @@ import { supabaseService } from './supabaseService';
  * are left out.
  */
 export const publicSubmission = (item: LibraryIngredient, userId: string, breweryId?: string | null): LibraryIngredient => {
-  const { stock: _stock, is_default: _isDefault, ...rest } = item;
+  const { stock: _stock, is_default: _isDefault, review: _review, ...rest } = item;
   return {
     ...rest,
     id: crypto.randomUUID(),

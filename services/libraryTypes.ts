@@ -136,3 +136,40 @@ export const sortLibraryItems = (items: LibraryIngredient[], sort: LibrarySort, 
     return (sort === 'value_asc' ? va - vb : vb - va) || byName(a, b);
   });
 };
+
+// ---- Reviewing submissions ----
+
+/** Fields that are about the item itself, not about who owns it or how it is shown. */
+const BOOKKEEPING = new Set(['id', 'user_id', 'brewery_id', 'status', 'type', 'name', 'names', 'name_kind', 'aliases', 'i18n', 'review', 'stock', 'is_default', 'libraryId']);
+
+const isEmpty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+
+/**
+ * A submission merged into a public item with the same name: the public item keeps its own
+ * values, owner and main name; what it lacks is filled in from the submission (fields,
+ * translations), and the submission's names become aliases.
+ */
+export const mergeSubmission = (existing: LibraryIngredient, submission: LibraryIngredient): LibraryIngredient => {
+  const merged: Record<string, unknown> = { ...existing };
+  for (const [k, v] of Object.entries(submission)) {
+    if (BOOKKEEPING.has(k) || isEmpty(v)) continue;
+    if (isEmpty(merged[k])) merged[k] = v;
+  }
+  const known = new Set([existing.name, ...Object.values(existing.names ?? {}), ...(existing.aliases ?? [])].filter(Boolean).map(n => normalizeText(n!.trim())));
+  const aliases = [...(existing.aliases ?? [])];
+  for (const n of [submission.name, ...Object.values(submission.names ?? {}), ...(submission.aliases ?? [])]) {
+    const k = n ? normalizeText(n.trim()) : '';
+    if (k && !known.has(k)) { known.add(k); aliases.push(n!.trim()); }
+  }
+  if (aliases.length) merged.aliases = aliases;
+  const i18n: LibraryIngredient['i18n'] = { ...existing.i18n };
+  for (const l of ITEM_LANGS) {
+    const add = submission.i18n?.[l];
+    if (!add) continue;
+    const own = { ...i18n[l] };
+    for (const [f, text] of Object.entries(add)) if (text?.trim() && !own[f as keyof typeof own]?.trim()) own[f as keyof typeof own] = text;
+    i18n[l] = own;
+  }
+  if (Object.keys(i18n).length) merged.i18n = i18n;
+  return merged as unknown as LibraryIngredient;
+};

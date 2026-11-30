@@ -518,7 +518,7 @@ const AppContent: React.FC = () => {
 
   // Search over everything (Ctrl+K or ⌘K, or "/" outside a text field)
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
-  const [libraryJump, setLibraryJump] = useState<{ query: string; type: string; n: number } | null>(null);
+  const [libraryJump, setLibraryJump] = useState<{ query: string; type: string; n: number; mode?: 'submitted' } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -530,7 +530,7 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // The search from Ctrl+K applies once: leaving the library forgets it
-  useEffect(() => { if (view !== 'library' && view !== 'library_styles') setLibraryJump(null); }, [view]);
+  useEffect(() => { if (!['library', 'library_styles', 'library_mash', 'library_equipment', 'library_water'].includes(view)) setLibraryJump(null); }, [view]);
   const isOwnItem = (i: { status?: string; user_id?: string; brewery_id?: string }) =>
     !!user && i.status !== 'approved' && ((!!profile?.brewery_id && i.brewery_id === profile.brewery_id) || i.user_id === user.id);
   const openFromSearch = {
@@ -1567,6 +1567,17 @@ const AppContent: React.FC = () => {
     await deleteRecipeAndBrews(recipe.id, t('confirm_admin_delete' as any));
   };
 
+  // Library items waiting for review: reviewed in the public library itself
+  const librarySubmissions = useMemo(() => pendingSubmissions.filter(p => p._table !== 'recipes') as LibraryIngredient[], [pendingSubmissions]);
+  const refreshSubmissions = useCallback(() => { supabaseService.fetchPendingSubmissions().then(setPendingSubmissions); }, []);
+  /** Open the public library on the submissions of a type (from the admin overview). */
+  const reviewLibrary = (type: string) => {
+    const views: Record<string, View> = { style: 'library_styles', mash_profile: 'library_mash', equipment: 'library_equipment', water: 'library_water' };
+    setLibraryView('public');
+    setLibraryJump({ query: '', type, n: Date.now(), mode: 'submitted' });
+    setView(views[type] ?? 'library');
+  };
+
   const handleApprove = async (id: string, type: string, table?: string) => {
     const result = await supabaseService.updateItemStatus(id, type, 'approved', table);
     if (result?.error) {
@@ -2132,6 +2143,9 @@ const AppContent: React.FC = () => {
                     dataLoaded={dataLoaded}
                     initialQuery={libraryJump?.query}
                     initialType={libraryJump?.type}
+                    initialMode={libraryJump?.mode}
+                    submissions={librarySubmissions}
+                    onReviewed={refreshSubmissions}
                   />
                 </div>
               )}
@@ -2187,6 +2201,7 @@ const AppContent: React.FC = () => {
                   importStatus={importStatus}
                   pendingSubmissions={pendingSubmissions}
                   publicKeys={publicKeys}
+                  onReviewLibrary={reviewLibrary}
                   onApprove={handleApprove}
                   onReject={handleReject}
                   onResync={resyncAll}

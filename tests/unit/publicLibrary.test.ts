@@ -8,11 +8,13 @@ const eq = (id: string, extra: Partial<LibraryIngredient> = {}) =>
 
 describe('public library for installations and water profiles', () => {
   it('a submission is a new, pending copy without brewery-only settings', () => {
-    const own = eq('e1', { is_default: true, status: 'private', brewery_id: 'b1', user_id: 'u0' });
+    const own = eq('e1', { is_default: true, status: 'private', brewery_id: 'b1', user_id: 'u0', review: { outcome: 'rejected', note: 'Te vaag', at: '2026-11-30T00:00:00Z' } });
     const copy = publicSubmission(own, 'u1', 'b1');
     expect(copy.id).not.toBe('e1');
     expect(copy).toMatchObject({ name: 'e1', type: 'equipment', batch_size: 23, status: 'submitted', user_id: 'u1', brewery_id: 'b1' });
     expect(copy.is_default).toBeUndefined();
+    // The note of an earlier review stays with the brewery's own item
+    expect(copy.review).toBeUndefined();
     expect(own.is_default).toBe(true);
   });
 
