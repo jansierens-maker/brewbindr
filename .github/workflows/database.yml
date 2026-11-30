@@ -99,6 +99,8 @@ jobs:
 
   deploy:
     name: Apply migrations to production
+    # Production only after staging took the same migrations
+    needs: staging
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
