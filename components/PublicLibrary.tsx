@@ -292,8 +292,11 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
           <FilterSelect id={`public_filter_group_${section}`} label={t(group.label)} anyLabel={t('filters_any')} value={filters.group ?? ''}
             options={groupOptions.map(v => ({ value: v, label: groupLabel(v) }))} onChange={v => setF({ group: v || undefined })} />
         )}
-        <FilterSelect id={`public_filter_tr_${section}`} label={t('tr_title')} anyLabel={t('filters_any')} value={filters.untranslated ? 'missing' : ''}
-          options={[{ value: 'missing', label: t('lib_untranslated') }]} onChange={v => setF({ untranslated: v === 'missing' || undefined })} />
+        {/* Translation state: only for who may translate (app admins) */}
+        {isAdmin && (
+          <FilterSelect id={`public_filter_tr_${section}`} label={t('tr_title')} anyLabel={t('filters_any')} value={filters.untranslated ? 'missing' : ''}
+            options={[{ value: 'missing', label: t('lib_untranslated') }]} onChange={v => setF({ untranslated: v === 'missing' || undefined })} />
+        )}
       </ListToolbar>
 
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
@@ -350,7 +353,7 @@ const PublicLibrary: React.FC<Props> = ({ section, library, onReplace, selectedI
                         <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${duplicateOf(item) ? 'bg-red-50 text-red-600' : 'bg-[var(--color-accent-light)] text-[var(--color-accent-dark)]'}`}>
                           {duplicateOf(item) ? t('lib_review_like').replace('{name}', displayName(duplicateOf(item)!, lang)) : t('lib_review_new')}
                         </span>
-                      ) : (
+                      ) : !isAdmin ? <span /> : (
                       <span className="flex gap-1 justify-end" aria-label={ITEM_LANGS.map(l => t(completeIn(item, l) ? 'lib_lang_complete' : 'lib_lang_missing').replace('{lang}', l.toUpperCase())).join(', ')}>
                         {item.name_kind === 'product' && <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-[var(--color-bg-hover)] text-[var(--color-text-muted)]" title={t('tr_product')}>{t('tr_product_short')}</span>}
                         {ITEM_LANGS.map(l => (
