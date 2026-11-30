@@ -4,7 +4,7 @@
 |---|---|---|
 | App | brewbindr.vercel.app (Vercel *Production*) | Vercel *Preview* deployments (every PR) |
 | Supabase project | `tgbeaombwskioefhunxf` | `xylsffujkzcwfeyxkzve` (`brewbindr-staging`) |
-| Migrations | on merge to `main`, after staging took them and after approval (environment `production`) | on every PR (after the database tests pass) and on merge |
+| Migrations | on merge to `main`, after approval (environment `production`) | on every PR (after the database tests pass) and on merge |
 | E2E tests | read-only tests only (`@writes` skipped) | all tests |
 | Test account | `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` (log in and out only) | `STAGING_TEST_USER_EMAIL` / `STAGING_TEST_USER_PASSWORD` |
 
