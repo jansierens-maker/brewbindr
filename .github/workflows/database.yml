@@ -99,8 +99,9 @@ jobs:
 
   deploy:
     name: Apply migrations to production
-    # Production only after staging took the same migrations
-    needs: staging
+    # Not "needs: staging": staging often runs ahead of main (migrations of open PRs), and then
+    # `db push` to staging refuses on main while production is fine. Every migration has
+    # already passed the database tests and been applied to staging in its PR.
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
