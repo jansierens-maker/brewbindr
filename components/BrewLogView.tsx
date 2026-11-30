@@ -34,7 +34,6 @@ interface BrewLogViewProps {
 const BrewLogView: React.FC<BrewLogViewProps> = ({ logs, recipes, tastingNotes, onEditLog, onAddTasting, onViewNotes, onToggleFinished, canAddNotes, canManageBrews, onPrintReport, installations = [] }) => {
   const { t, lang } = useTranslation();
   const { preferences } = useUser();
-  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
   // Filter by phase (tabs, as they were on Recipes); bottled here means all bottled brews
   const [phase, setPhase] = useState<BrewPhase | 'all'>('all');
   const [query, setQuery] = useState('');
@@ -121,7 +120,6 @@ const BrewLogView: React.FC<BrewLogViewProps> = ({ logs, recipes, tastingNotes, 
         {sortedLogs.map(log => {
           const recipe = recipes.find(r => r.id === log.recipeId);
           const notes = tastingNotes.filter(n => n.brewLogId === log.id);
-          const isExpanded = expandedLogId === log.id;
 
           const abvValue = calculateABV(
             log.measurements.actual_og,

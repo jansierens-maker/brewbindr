@@ -23,6 +23,10 @@ on:
     paths: ['supabase/migrations/**']
   workflow_dispatch:
 
+# Read-only GITHUB_TOKEN: these jobs only check out code (CodeQL actions/missing-workflow-permissions)
+permissions:
+  contents: read
+
 env:
   SUPABASE_PROJECT_ID: tgbeaombwskioefhunxf
   # brewbindr-staging: the database of the Vercel previews and their E2E tests

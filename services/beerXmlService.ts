@@ -1,5 +1,5 @@
 import { normalizeRecipe, normalizeFermentableType } from './calculations';
-import { Recipe, Fermentable, Hop, Culture, MashProfile, MashStep, LibraryIngredient } from "../types";
+import { Recipe, Fermentable, Hop, Culture, MashProfile, MashStep } from "../types";
 import { RecipeWater, waterAgentsToChem } from './beerXmlWater';
 
 // BeerXML USE: Boil, Dry Hop, Mash, First Wort, Aroma (aroma = after the boil, i.e. whirlpool)

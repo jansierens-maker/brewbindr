@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { localName } from '../services/itemI18n';
-import { Recipe, Fermentable, Hop, Culture, LibraryIngredient, MashStep, Misc } from '../types';
+import { Recipe, LibraryIngredient, MashStep } from '../types';
 import { GeminiService } from '../services/geminiService';
-import { calculateRecipeStats, calculateABV, withTarget, efficiencyMismatch, adaptToEfficiency, resolveEquipment, defaultEquipment as breweryDefaultEquipment, ownInstallations, getSRMColor, formatBrewNumber, formatStockAmount, srmToEbc, ebcToSrm, roundTo, formatGravity, buGuRatio, FERMENTABLE_TYPES, normalizeFermentableType, guessFermentableType, DEFAULT_WHIRLPOOL_TEMP_C } from '../services/calculations';
+import { calculateRecipeStats, calculateABV, withTarget, efficiencyMismatch, adaptToEfficiency, resolveEquipment, defaultEquipment as breweryDefaultEquipment, ownInstallations, getSRMColor, formatBrewNumber, formatStockAmount, srmToEbc, ebcToSrm, roundTo, formatGravity, buGuRatio, FERMENTABLE_TYPES, normalizeFermentableType, DEFAULT_WHIRLPOOL_TEMP_C } from '../services/calculations';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
 import { canEditRecipe, canManageRecipes } from '../services/permissions';

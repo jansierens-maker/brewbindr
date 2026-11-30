@@ -8,6 +8,10 @@ on:
   push:
     branches: [main]
 
+# Read-only GITHUB_TOKEN: these jobs only check out code (CodeQL actions/missing-workflow-permissions)
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Unit tests & build

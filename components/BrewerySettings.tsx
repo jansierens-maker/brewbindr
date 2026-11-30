@@ -3,11 +3,11 @@ import { useUser } from '../services/userContext';
 import { useTranslation } from '../App';
 import BackupRestore from './BackupRestore';
 import { breweryService } from '../services/breweryService';
-import { Brewery, Invitation, BreweryRole, UserProfile } from '../types';
+import { Brewery, Invitation, BreweryRole } from '../types';
 import { isValidEmail } from '../services/emailAddress';
 
 const BrewerySettings: React.FC = () => {
-  const { profile, user, breweryRole } = useUser();
+  const { profile, breweryRole } = useUser();
   const { t } = useTranslation();
   const roleLabel = (role?: string | null) => (role ? t(`role_${role}` as any) : '');
   const [brewery, setBrewery] = useState<Brewery | null>(null);

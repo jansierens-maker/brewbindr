@@ -347,7 +347,10 @@ function updateMeta() {
   const active = document.querySelectorAll('.type-btn.on');
   const names = [...active].map(b => b.textContent.trim());
   const meta = document.querySelector('.result-meta');
-  if (meta) meta.innerHTML = `<strong>27 ingrediënten</strong> · ${names.join(', ') || 'geen type geselecteerd'}`;
+  if (!meta) return;
+  const count = document.createElement('strong');
+  count.textContent = '27 ingrediënten';
+  meta.replaceChildren(count, ` · ${names.join(', ') || 'geen type geselecteerd'}`);
 }
 </script>
 </body>

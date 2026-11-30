@@ -61,7 +61,7 @@ export const supabaseService = {
         // Try to fetch one row.
         // This checks if the table exists AND if we have at least READ permission.
         const query = client.from(table).select('*').limit(1);
-        const { data, error } = await Promise.race([
+        const { error } = await Promise.race([
           query,
           new Promise<any>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
         ]);
