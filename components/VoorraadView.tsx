@@ -29,12 +29,14 @@ interface VoorraadViewProps {
   /** Batches (lot, date, photos) and the expiry warning need a signed-in brewery member */
   breweryId?: string;
   photosEnabled?: boolean;
+  /** Opens the edit form of this ingredient right away (chosen from the library) */
+  focusId?: string;
 }
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'type' | 'name' | 'stock_low' | 'stock_high';
 
-export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdate, readOnly = false, recipes = [], breweryId, photosEnabled = false }) => {
+export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdate, readOnly = false, recipes = [], breweryId, photosEnabled = false, focusId }) => {
   const { t, lang } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTypes, setActiveTypes] = useState<string[]>(['fermentable', 'hop', 'culture', 'misc']);
@@ -50,6 +52,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
   const [lotDrafts, setLotDrafts] = useState<LotEditDraft[]>([]);
   const [photoError, setPhotoError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [lotsLoaded, setLotsLoaded] = useState(false);
   /** The amount field: the whole stock, or with batches the part that is in no batch */
   const [amountInput, setAmountInput] = useState('');
   const [receiveAsLot, setReceiveAsLot] = useState(false);
@@ -62,6 +65,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
       if (!live) return;
       setLots(l);
       setLotPhotos(p.filter(x => x.target_type === 'stock_lot'));
+      setLotsLoaded(true);
     });
     return () => { live = false; };
   }, [photosEnabled, breweryId, lotsVersion]);
@@ -97,6 +101,25 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     }
   };
   const closeEdit = () => { setEditingIngredient(null); setLotDrafts([]); };
+
+  // Chosen from the library: open that ingredient once. Wait for the batches, otherwise
+  // the form would start without them and saving would remove them.
+  const [focusDone, setFocusDone] = useState(false);
+  useEffect(() => {
+    if (!focusId || focusDone) return;
+    const ing = ingredients.find(i => i.id === focusId);
+    if (!ing) return;
+    if (readOnly) {
+      setFocusDone(true);
+      setSearchTerm(displayName(ing, lang));
+      setShowAll(true);
+      return;
+    }
+    if (photosEnabled && breweryId && !lotsLoaded) return;
+    setFocusDone(true);
+    startEdit(ing);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId, focusDone, ingredients, readOnly, lotsLoaded, photosEnabled, breweryId]);
 
   /** Saves the batches and their photos changed in the form; false when something failed */
   const saveLots = async (ing: LibraryIngredient): Promise<boolean> => {

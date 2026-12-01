@@ -38,8 +38,8 @@ interface Props {
   dataLoaded: boolean;
   initialQuery?: string;
   initialType?: string;
-  /** Opens the stock screen (amounts, desired stock and orders are managed there) */
-  onOpenStock?: () => void;
+  /** Opens the stock screen on this ingredient (amounts, desired stock and orders are managed there) */
+  onOpenStock?: (item: LibraryIngredient) => void;
 }
 
 const STOCK_TYPES = ['fermentable', 'hop', 'culture', 'misc'];
@@ -230,7 +230,7 @@ const OwnLibrary: React.FC<Props> = ({ section, library, onReplace, recipes, sel
         <p className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)]">{t('stock_label')}</p>
         <p className={`text-sm font-bold ${(i.stock?.amount ?? 0) > 0 ? 'text-[var(--color-text)]' : 'text-[var(--color-text-xmuted)]'}`}>{stockText(i) || t('lib_no_stock')}</p>
       </div>
-      {onOpenStock && <button type="button" onClick={onOpenStock} className="text-xs font-bold text-[var(--color-accent-dark)] underline">{t('lib_open_stock')}</button>}
+      {onOpenStock && <button type="button" onClick={() => onOpenStock(i)} className="text-xs font-bold text-[var(--color-accent-dark)] underline">{t('lib_open_stock')}</button>}
     </div>
   ) : null);
 

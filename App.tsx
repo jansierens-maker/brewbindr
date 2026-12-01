@@ -522,6 +522,8 @@ const AppContent: React.FC = () => {
 
   // Search over everything (Ctrl+K or ⌘K, or "/" outside a text field)
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  /** The ingredient the stock screen opens on, when chosen from the library */
+  const [stockFocus, setStockFocus] = useState<{ id: string; n: number } | null>(null);
   const [libraryJump, setLibraryJump] = useState<{ query: string; type: string; n: number; mode?: 'submitted' } | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -534,6 +536,7 @@ const AppContent: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // The search from Ctrl+K applies once: leaving the library forgets it
+  useEffect(() => { if (view !== 'voorraad') setStockFocus(null); }, [view]);
   useEffect(() => { if (!['library', 'library_styles', 'library_mash', 'library_equipment', 'library_water', 'own_mash', 'own_water'].includes(view)) setLibraryJump(null); }, [view]);
   const isOwnItem = (i: { status?: string; user_id?: string; brewery_id?: string }) =>
     !!user && i.status !== 'approved' && ((!!profile?.brewery_id && i.brewery_id === profile.brewery_id) || i.user_id === user.id);
@@ -2228,7 +2231,7 @@ const AppContent: React.FC = () => {
                     dataLoaded={dataLoaded}
                     initialQuery={libraryJump?.query}
                     initialType={libraryJump?.type}
-                    onOpenStock={() => setView('voorraad')}
+                    onOpenStock={item => { setStockFocus({ id: item.id, n: Date.now() }); setView('voorraad'); }}
                   />
                 </div>
               )}
@@ -2280,7 +2283,9 @@ const AppContent: React.FC = () => {
               {view === 'help' && <HelpView />}
               {view === 'voorraad' && (
                 <VoorraadView
+                  key={stockFocus?.n ?? 0}
                   ingredients={library}
+                  focusId={stockFocus?.id}
                   recipes={recipes.filter(r => r.status !== 'approved' && (!r.brewery_id || r.brewery_id === profile?.brewery_id))}
                   readOnly={!libraryManager}
                   breweryId={profile?.brewery_id || undefined}
