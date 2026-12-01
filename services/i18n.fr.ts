@@ -116,7 +116,7 @@ const fr: Translations = {
   fl_map_remove: "Supprimer",
   fl_map_save: "Enregistrer les associations",
   backup_brewery_title: "Sauvegarde de la brasserie",
-  backup_brewery_desc: "Toutes les recettes, brassins, notes de dégustation, ingrédients avec stock, profils d'empâtage et d'eau, styles de bière et installations de cette brasserie, en fichier JSON.",
+  backup_brewery_desc: "Toutes les recettes, brassins, notes de dégustation, ingrédients avec stock, profils d'empâtage et d'eau, styles de bière et installations de cette brasserie et, au choix, leurs photos.",
   backup_full_title: "Sauvegarde complète",
   backup_full_desc: "Tout BrewBindr : toutes les brasseries, membres, recettes, brassins, notes de dégustation, la bibliothèque publique et le stock. Les comptes (mots de passe) n'y sont pas.",
   backup_download: "Télécharger la sauvegarde",
@@ -1302,6 +1302,14 @@ const fr: Translations = {
   expiry_warning_unit: "jours avant",
   expiry_warning_help: "Dans Stock, un ingrédient passe sous Expire bientôt ce nombre de jours avant la date de durabilité sur la photo de son emballage. 0 = seulement le jour même.",
   expiry_warning_saved: "Enregistré",
+  backup_with_photos: "Avec les photos (fichier ZIP)",
+  backup_photos_hint: "Avec les photos, vous obtenez un fichier ZIP contenant la sauvegarde et toutes les photos ; sans, un fichier JSON. Les deux se restaurent ici. Les photos restaurées comptent dans la limite de photos de la brasserie.",
+  backup_photos_progress: "Photos {n} sur {total}…",
+  backup_cat_photos: "Photos",
+  backup_photos_missing: "{n} photo(s) illisible(s), absente(s) de la sauvegarde.",
+  backup_photos_failed: "{n} photo(s) n'ont pas été restaurée(s).",
+  backup_photos_limit: "La limite de photos de la brasserie est atteinte.",
+  backup_photos_present: "{n} photo(s) de la sauvegarde sont déjà présentes.",
 };
 
 export default fr;

@@ -4,15 +4,18 @@ BrewBindr has three kinds of backup.
 
 | Backup | Who | What | Where |
 |---|---|---|---|
-| **Brewery backup** | brewery admin | the brewery's recipes, brews, tasting notes, ingredients with stock, mash and water profiles, beer styles, installations | JSON file, Settings → Brewery |
+| **Brewery backup** | brewery admin | the brewery's recipes, brews, tasting notes, ingredients with stock, mash and water profiles, beer styles, installations; optionally its photos | JSON file, or ZIP file with photos; Settings → Brewery |
 | **Full backup** | app admin | all breweries, members (not their accounts), all data, the public library, stock | JSON file, Admin |
 | **Database dump** | automatic, weekly | the whole production database, accounts included | encrypted GitHub artifact, 90 days |
+
+Photos (tasting notes, labels, packaging) are files in Supabase Storage, not in the database. They are only in the brewery backup **with photos**; the full backup and the weekly dump contain the photo rows but not the files.
 
 ## Restore in the app (brewery and full backup)
 
 Restoring **merges**. Items in the backup overwrite the same items, the rest is added, and nothing is deleted. A confirmation shows how many items are new and how many are overwritten.
 
 - A **brewery backup** goes into your own brewery. From another brewery (e.g. staging → production, or a new account), every item gets a new id, always the same one for the same backup. Restoring twice therefore does not duplicate anything. An item whose name your brewery already uses is merged into that item. References follow: the recipe of a brew, the brew of a tasting note, ingredients, water profiles, the installation. Items that are public by now are left as they are.
+- A **brewery backup with photos** is a ZIP file: `backup.json` (the same backup, with the photo rows under `tables.photos`) and `photos/<id>.webp` plus `photos/<id>_thumb.webp` (or `.jpg`). On restore the data comes back first, then the photos one by one: a photo follows its item (with the item's new id in another brewery), photos already there are skipped, and each counts toward the brewery's photo limit. Photos above the limit are not restored and the app says how many. Only WebP and JPEG files are taken from the ZIP; a missing or too large file is made again from the photo, or skipped.
 - A **full backup** brings back breweries, data and stock. Accounts cannot be recreated: members without an account no longer get their profile back, and their data comes back without a maker. Invitations are not in it.
 
 ## The weekly database dump

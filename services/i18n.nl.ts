@@ -116,7 +116,7 @@ const nl: Translations = {
   fl_map_remove: "Verwijderen",
   fl_map_save: "Koppelingen bewaren",
   backup_brewery_title: "Back-up van de brouwerij",
-  backup_brewery_desc: "Alle recepten, brouwsels, proefnotities, ingrediënten met voorraad, maisch- en waterprofielen, bierstijlen en installaties van deze brouwerij, als JSON-bestand.",
+  backup_brewery_desc: "Alle recepten, brouwsels, proefnotities, ingrediënten met voorraad, maisch- en waterprofielen, bierstijlen en installaties van deze brouwerij en desgewenst hun foto's.",
   backup_full_title: "Volledige back-up",
   backup_full_desc: "Alles in BrewBindr: alle brouwerijen, leden, recepten, brouwsels, proefnotities, de publieke bibliotheek en de voorraad. Accounts (wachtwoorden) zitten er niet in.",
   backup_download: "Back-up downloaden",
@@ -1302,6 +1302,14 @@ const nl: Translations = {
   expiry_warning_unit: "dagen vooraf",
   expiry_warning_help: "In Voorraad komt een ingrediënt zoveel dagen voor de houdbaarheidsdatum op de foto van de verpakking onder Vervalt binnenkort. 0 = pas op de dag zelf.",
   expiry_warning_saved: "Opgeslagen",
+  backup_with_photos: "Met foto's (ZIP-bestand)",
+  backup_photos_hint: "Met foto's krijg je een ZIP-bestand met de back-up en alle foto's; zonder een JSON-bestand. Beide kun je hier terugzetten. Teruggezette foto's tellen mee voor de fotolimiet van de brouwerij.",
+  backup_photos_progress: "Foto's {n} van {total}…",
+  backup_cat_photos: "Foto's",
+  backup_photos_missing: "{n} foto('s) konden niet gelezen worden en zitten niet in de back-up.",
+  backup_photos_failed: "{n} foto('s) zijn niet teruggezet.",
+  backup_photos_limit: "De fotolimiet van de brouwerij is bereikt.",
+  backup_photos_present: "{n} foto('s) uit de back-up staan er al.",
 };
 
 export default nl;

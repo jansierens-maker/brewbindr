@@ -123,12 +123,12 @@ export const photoService = {
   /** Adds a photo: first the row (the database checks rights and limits), then the files. */
   async add(
     breweryId: string, kind: PhotoKind, targetType: PhotoTargetType, targetId: string,
-    prepared: PreparedPhoto, details: PhotoDetails = {},
+    prepared: PreparedPhoto, details: PhotoDetails = {}, id: string = crypto.randomUUID(),
   ): Promise<Photo> {
     const client = supabase;
     if (!client) throw new PhotoError('photo_upload_failed');
     const row = {
-      id: crypto.randomUUID(),
+      id,
       brewery_id: breweryId,
       kind,
       target_type: targetType,
@@ -171,17 +171,30 @@ export const photoService = {
     }
   },
 
-  /** All photos of one kind in a brewery (e.g. every packaging photo for the stock), oldest first */
-  async listKind(breweryId: string, kind: PhotoKind): Promise<Photo[]> {
+  /** The photos of a brewery, of one kind (e.g. every packaging photo for the stock) or all, oldest first */
+  async listKind(breweryId: string, kind?: PhotoKind): Promise<Photo[]> {
     const client = supabase;
     if (!client) return [];
-    const { data, error } = await client.from('photos').select('*')
-      .eq('brewery_id', breweryId).eq('kind', kind).order('created_at');
+    let query = client.from('photos').select('*').eq('brewery_id', breweryId);
+    if (kind) query = query.eq('kind', kind);
+    const { data, error } = await query.order('created_at');
     if (error) {
       console.error('Photos could not be read:', error.message);
       return [];
     }
     return (data || []) as Photo[];
+  },
+
+  /** The file of a photo (or its thumbnail), for the backup; null when it cannot be read */
+  async download(photo: Photo, thumb: boolean): Promise<Blob | null> {
+    const client = supabase;
+    if (!client) return null;
+    const { data, error } = await client.storage.from(BUCKET).download(photoPath(photo, thumb));
+    if (error) {
+      console.error('Photo could not be downloaded:', error.message);
+      return null;
+    }
+    return data;
   },
 
   /** Deletes a photo; its files go via the trash */

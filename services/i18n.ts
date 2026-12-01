@@ -120,7 +120,7 @@ export const en = {
   fl_map_remove: "Remove",
   fl_map_save: "Save links",
   backup_brewery_title: "Backup of the brewery",
-  backup_brewery_desc: "All recipes, brews, tasting notes, ingredients with stock, mash and water profiles, beer styles and installations of this brewery, as a JSON file.",
+  backup_brewery_desc: "All recipes, brews, tasting notes, ingredients with stock, mash and water profiles, beer styles and installations of this brewery and, if you like, their photos.",
   backup_full_title: "Full backup",
   backup_full_desc: "Everything in BrewBindr: all breweries, members, recipes, brews, tasting notes, the public library and stock. Accounts (passwords) are not in it.",
   backup_download: "Download backup",
@@ -1306,6 +1306,14 @@ export const en = {
   expiry_warning_unit: "days before",
   expiry_warning_help: "In Stock, an ingredient moves to Expiring soon this many days before the best-before date on its packaging photo. 0 = only on the day itself.",
   expiry_warning_saved: "Saved",
+  backup_with_photos: "Include photos (ZIP file)",
+  backup_photos_hint: "With photos you get a ZIP file with the backup and every photo; without, a JSON file. You can restore both here. Restored photos count toward the brewery's photo limit.",
+  backup_photos_progress: "Photos {n} of {total}…",
+  backup_cat_photos: "Photos",
+  backup_photos_missing: "{n} photo(s) could not be read and are not in the backup.",
+  backup_photos_failed: "{n} photo(s) were not restored.",
+  backup_photos_limit: "The brewery's photo limit has been reached.",
+  backup_photos_present: "{n} photo(s) from the backup are already there.",
 };
 
 export type TranslationKey = keyof typeof en;
