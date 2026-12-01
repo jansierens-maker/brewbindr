@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysUntil, diffPhotos, estimateSummary, fitWithin, formatBytes, ingredientExpiry, photoErrorKey, photoPath, todayIso } from '../../services/photos';
+import { daysUntil, diffPhotos, estimateSummary, fitWithin, formatBytes, photoErrorKey, photoPath, todayIso } from '../../services/photos';
 import { parseColourEstimate, validateColourRequest } from '../../api/_lib/photoColour';
 import { Photo } from '../../types';
 
@@ -66,29 +66,12 @@ describe('diffPhotos', () => {
   });
 });
 
-describe('ingredientExpiry', () => {
+describe('dates', () => {
   const today = '2026-12-01';
   it('counts whole days, also across months', () => {
     expect(daysUntil('2026-12-31', today)).toBe(30);
     expect(daysUntil('2026-11-30', today)).toBe(-1);
     expect(todayIso(new Date(2027, 0, 5))).toBe('2027-01-05');
-  });
-  it('takes the package that expires first and warns within the period', () => {
-    const m = ingredientExpiry([
-      { target_id: 'h1', best_before: '2027-06-01' },
-      { target_id: 'h1', best_before: '2026-12-20' },
-      { target_id: 'f1', best_before: '2026-11-30' },
-      { target_id: 'c1', best_before: '2027-02-01' },
-      { target_id: 'm1', best_before: null },
-    ], today, 30);
-    expect(m.get('h1')).toEqual({ bestBefore: '2026-12-20', days: 19, state: 'soon' });
-    expect(m.get('f1')?.state).toBe('expired');
-    expect(m.get('c1')?.state).toBeNull();
-    expect(m.has('m1')).toBe(false);
-  });
-  it('warns only on the day itself with a period of 0', () => {
-    expect(ingredientExpiry([{ target_id: 'x', best_before: today }], today, 0).get('x')?.state).toBe('soon');
-    expect(ingredientExpiry([{ target_id: 'x', best_before: '2026-12-02' }], today, 0).get('x')?.state).toBeNull();
   });
 });
 

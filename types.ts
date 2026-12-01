@@ -401,7 +401,25 @@ export type LibraryView = 'personal' | 'public';
 
 /** What a photo shows: the glass of a tasting note, a label, or an ingredient's package */
 export type PhotoKind = 'tasting' | 'label' | 'ingredient';
-export type PhotoTargetType = 'tasting_note' | 'recipe' | 'brew_log' | 'fermentable' | 'hop' | 'culture' | 'misc';
+export type PhotoTargetType = 'tasting_note' | 'recipe' | 'brew_log' | 'fermentable' | 'hop' | 'culture' | 'misc' | 'stock_lot';
+
+/** THT ("ten minste houdbaar tot", best before) or TGT ("te gebruiken tot", use by) */
+export type LotDateKind = 'best_before' | 'use_by';
+
+/** A batch of an ingredient in stock: bought together, same lot and date (public.stock_lots) */
+export interface StockLot {
+  id: string;
+  brewery_id?: string;
+  ingredient_type: 'fermentable' | 'hop' | 'culture' | 'misc';
+  ingredient_id: string;
+  lot?: string | null;
+  /** YYYY-MM-DD */
+  date?: string | null;
+  date_kind: LotDateKind;
+  /** In the ingredient's stock unit; empty when not counted */
+  quantity?: number | null;
+  created_at?: string;
+}
 
 /** Gemini's estimate from a photo of the glass (see api/estimate-colour.ts) */
 export interface PhotoColourEstimate {
