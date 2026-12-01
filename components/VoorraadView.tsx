@@ -1,11 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { isListed, receive, stockGroups, StockStatus } from '../services/stockPlanning';
 import Combobox from './Combobox';
 import ShoppingListDialog from './ShoppingListDialog';
 import { matchesQuery, ingredientSearchText } from '../services/search';
 import { displayName } from '../services/itemI18n';
 import { useTranslation } from '../App';
-import { LibraryIngredient, Recipe } from '../types';
+import { LibraryIngredient, Photo, PhotoTargetType, Recipe } from '../types';
+import { TranslationKey } from '../services/i18n';
+import { applyPhotoChanges, photoService } from '../services/photoService';
+import { breweryService } from '../services/breweryService';
+import { ingredientExpiry, IngredientExpiry, PHOTOS_PER_ITEM, todayIso } from '../services/photos';
+import { formatDate } from '../services/tasting';
+import { PhotoDraft, PhotoField, photoChanges } from './PhotoField';
 import { GlassIndicator, MiniGlassBar } from './GlassIndicator';
 import StockBox from './StockBox';
 import { formatStockAmount, formatBrewNumber } from '../services/calculations';
@@ -17,19 +23,81 @@ interface VoorraadViewProps {
   readOnly?: boolean;
   /** The brewery's recipes, for the shopping list */
   recipes?: Recipe[];
+  /** Packaging photos (lot, best-before) and the expiry warning need a signed-in brewery member */
+  breweryId?: string;
+  photosEnabled?: boolean;
 }
 
 type ViewMode = 'grid' | 'list';
 type SortOption = 'type' | 'name' | 'stock_low' | 'stock_high';
 
-export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdate, readOnly = false, recipes = [] }) => {
+export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdate, readOnly = false, recipes = [], breweryId, photosEnabled = false }) => {
   const { t, lang } = useTranslation();
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTypes, setActiveTypes] = useState<string[]>(['fermentable', 'hop', 'culture', 'misc']);
   const [sortOption, setSortOption] = useState<SortOption>('type');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [editingIngredient, setEditingIngredient] = useState<LibraryIngredient | null>(null);
-  const startEdit = (ing: LibraryIngredient) => { if (!readOnly) { setEditingIngredient(ing); setEditUnit(ing.stock?.unit || getUnitOptions(ing.type)[0]); } };
+
+  // Packaging photos: each holds the lot number and best-before date of one package
+  const [stockPhotos, setStockPhotos] = useState<Photo[]>([]);
+  const [photosVersion, setPhotosVersion] = useState(0);
+  const [warnDays, setWarnDays] = useState(30);
+  const [photoDrafts, setPhotoDrafts] = useState<PhotoDraft[]>([]);
+  const [photoError, setPhotoError] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!photosEnabled || !breweryId) return;
+    let live = true;
+    photoService.listKind(breweryId, 'ingredient').then(list => { if (live) setStockPhotos(list); });
+    return () => { live = false; };
+  }, [photosEnabled, breweryId, photosVersion]);
+  useEffect(() => {
+    if (!photosEnabled || !breweryId) return;
+    let live = true;
+    breweryService.getBrewery(breweryId).then(b => {
+      if (live && typeof b?.expiry_warning_days === 'number') setWarnDays(b.expiry_warning_days);
+    });
+    return () => { live = false; };
+  }, [photosEnabled, breweryId]);
+  const expiry = useMemo(() => ingredientExpiry(stockPhotos, todayIso(), warnDays), [stockPhotos, warnDays]);
+  /** Best-before of the package that expires first; only for what is still in stock */
+  const expiryOf = (ing: LibraryIngredient): IngredientExpiry | undefined =>
+    (ing.stock?.amount ?? 0) > 0 ? expiry.get(ing.id) : undefined;
+  const photosOf = (ing: LibraryIngredient) => stockPhotos.filter(p => p.target_id === ing.id && p.target_type === ing.type);
+
+  const startEdit = (ing: LibraryIngredient) => {
+    if (readOnly) return;
+    setEditingIngredient(ing);
+    setEditUnit(ing.stock?.unit || getUnitOptions(ing.type)[0]);
+    const stored = photosOf(ing);
+    setPhotoDrafts(stored.map(p => ({ key: p.id, photo: p, lot: p.lot ?? '', best_before: p.best_before ?? '' })));
+    if (stored.length) {
+      photoService.urls(stored, true).then(urls =>
+        setPhotoDrafts(ds => ds.map(d => (d.photo && urls[d.photo.id] ? { ...d, url: urls[d.photo.id] } : d))));
+    }
+  };
+  const closeEdit = () => { setEditingIngredient(null); setPhotoDrafts([]); };
+
+  /** Saves the packaging photos changed in the form; false when something failed */
+  const savePhotos = async (ing: LibraryIngredient): Promise<boolean> => {
+    if (!photosEnabled || !breweryId) return true;
+    const changes = photoChanges(photosOf(ing), photoDrafts);
+    if (!changes.add.length && !changes.remove.length && !changes.update.length) return true;
+    const failed = await applyPhotoChanges(changes, breweryId, 'ingredient', ing.type as PhotoTargetType, ing.id);
+    setPhotosVersion(v => v + 1);
+    if (failed) setPhotoError(t(failed as TranslationKey));
+    return !failed;
+  };
+
+  /** "THT 20 dec 2026" in the colour of the warning */
+  const expiryLine = (e: IngredientExpiry, className = '') => (
+    <span className={`text-[10px] font-bold ${e.state === 'expired' ? 'text-red-700' : e.state === 'soon' ? 'text-amber-700' : 'text-[var(--color-text-xmuted)]'} ${className}`}
+      data-testid="stock-expiry">
+      {e.state ? <i className={`fas ${e.state === 'expired' ? 'fa-circle-exclamation' : 'fa-hourglass-half'} mr-1`} aria-hidden="true"></i> : null}
+      {t(e.state === 'expired' ? 'stock_expired_on' : 'stock_best_before_short').replace('{date}', formatDate(e.bestBefore, lang))}
+    </span>
+  );
   // The unit chosen in the edit form: sachets ask for the grams per sachet
   const [editUnit, setEditUnit] = useState('');
   /** "3 zakjes" / "1 zakje", other units as they are */
@@ -124,9 +192,9 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     }
   };
 
-  const handleSaveStock = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSaveStock = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!editingIngredient) return;
+    if (!editingIngredient || saving) return;
     const formData = new FormData(e.currentTarget);
     const amount = parseFloat(formData.get('amount') as string) || 0;
     const unit = formData.get('unit') as string;
@@ -145,7 +213,11 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
         ...(ordered && ordered > 0 ? { ordered, ordered_at: orderedAt ?? new Date().toISOString().slice(0, 10) } : {}),
       }
     });
-    setEditingIngredient(null);
+    setPhotoError('');
+    setSaving(true);
+    await savePhotos(editingIngredient);
+    setSaving(false);
+    closeEdit();
   };
 
   return (
@@ -154,6 +226,9 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
         <p className="p-3 bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] text-xs font-bold text-[var(--color-text-muted)]">
           <i className="fas fa-lock mr-2" aria-hidden="true"></i>{t('stock_read_only')}
         </p>
+      )}
+      {photoError && (
+        <p role="alert" className="p-3 rounded-[var(--radius-sm)] bg-red-50 border border-red-200 text-xs font-bold text-red-700">{photoError}</p>
       )}
       {/* Filter Bar */}
       <div className="bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius)] p-4 shadow-[var(--shadow-sm)] flex flex-col md:flex-row items-center gap-4">
@@ -260,8 +335,8 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
       </div>
 
       {/* Main Content: to reorder, ordered, in stock */}
-      {SECTIONS.map(sec => {
-        const list = filteredIngredients.filter(i => stockGroups(i).includes(sec.status));
+      {[EXPIRY_SECTION, ...SECTIONS].map(sec => {
+        const list = filteredIngredients.filter(i => (sec.status === 'expiring' ? !!expiryOf(i)?.state : stockGroups(i).includes(sec.status)));
         if (!list.length) return null;
         return (
           <section key={sec.status} aria-labelledby={`stock-sec-${sec.status}`} className="space-y-3">
@@ -298,6 +373,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       <div className="text-[10px] font-bold text-[var(--color-text-xmuted)] mt-1">
                         {amountText(ing)}
                       </div>
+                      {expiryOf(ing) ? expiryLine(expiryOf(ing)!, 'block mt-0.5') : null}
                       {ing.stock?.ordered ? (
                         <div className="text-[10px] font-bold text-sky-700 mt-0.5">{t('stock_ordered_short').replace('{n}', `${formatStockAmount(ing.stock.ordered, ing.stock.unit, lang)} ${unitText(ing.stock.ordered, ing.stock.unit)}`)}</div>
                       ) : null}
@@ -328,6 +404,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       >
                         <td className="px-4 py-3">
                           <div className="text-sm font-bold text-[var(--color-text)]">{displayName(ing, lang)}</div>
+                          {expiryOf(ing) ? expiryLine(expiryOf(ing)!, 'block') : null}
                         </td>
                         <td className="px-4 py-3">
                           <div className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)]">{ing.type}</div>
@@ -358,10 +435,10 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
       {/* Edit Modal */}
       {editingIngredient && (
         <div className="fixed inset-0 z-[200] bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[var(--color-bg)] rounded-[var(--radius)] p-6 w-full max-w-sm shadow-[var(--shadow)] animate-in zoom-in-95 duration-200">
+          <div className="bg-[var(--color-bg)] rounded-[var(--radius)] p-6 w-full max-w-md max-h-[92vh] overflow-y-auto shadow-[var(--shadow)] animate-in zoom-in-95 duration-200">
             <div className="flex justify-between items-center mb-6">
               <h3 className="text-lg font-black text-[var(--color-text)]">{t('edit_stock_title')}</h3>
-              <button onClick={() => setEditingIngredient(null)} className="text-[var(--color-text-xmuted)] hover:text-[var(--color-text)]">
+              <button type="button" onClick={closeEdit} aria-label={t('close_btn')} title={t('close_btn')} className="text-[var(--color-text-xmuted)] hover:text-[var(--color-text)]">
                 <i className="fas fa-times"></i>
               </button>
             </div>
@@ -456,9 +533,12 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       onClick={e => {
                         const field = (e.currentTarget.form?.elements.namedItem('received') as HTMLInputElement | null);
                         const qty = parseFloat(field?.value ?? '');
-                        if (!(qty > 0) || !editingIngredient) return;
-                        onUpdate(receive(editingIngredient, qty));
-                        setEditingIngredient(null);
+                        if (!(qty > 0) || !editingIngredient || saving) return;
+                        const ing = editingIngredient;
+                        onUpdate(receive(ing, qty));
+                        setPhotoError('');
+                        setSaving(true);
+                        savePhotos(ing).finally(() => { setSaving(false); closeEdit(); });
                       }}
                       className="px-3 py-2 rounded-[var(--radius-sm)] bg-sky-700 text-white text-xs font-black uppercase tracking-widest">
                       {t('stock_receive')}
@@ -468,19 +548,41 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                 </div>
               ) : null}
 
+              {photosEnabled && breweryId && (
+                <div className="pt-3 border-t border-[var(--color-border)] space-y-1" data-testid="stock-photos">
+                  <PhotoField id="stock_photos" label={t('stock_photos_label')} drafts={photoDrafts} onChange={setPhotoDrafts}
+                    max={PHOTOS_PER_ITEM.ingredient}
+                    renderExtra={d => (
+                      <div className="space-y-1.5">
+                        <label htmlFor={`stock_lot_${d.key}`} className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{t('photo_lot')}</label>
+                        <input id={`stock_lot_${d.key}`} name={`stock_lot_${d.key}`} type="text" maxLength={60} value={d.lot ?? ''}
+                          placeholder={t('photo_lot')}
+                          onChange={e => setPhotoDrafts(ds => ds.map(x => (x.key === d.key ? { ...x, lot: e.target.value } : x)))}
+                          className="w-full bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] px-2 py-1.5 text-xs font-bold text-[var(--color-text)]" />
+                        <label htmlFor={`stock_bb_${d.key}`} className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{t('photo_best_before')}</label>
+                        <input id={`stock_bb_${d.key}`} name={`stock_bb_${d.key}`} type="date" maxLength={10} value={d.best_before ?? ''}
+                          onChange={e => setPhotoDrafts(ds => ds.map(x => (x.key === d.key ? { ...x, best_before: e.target.value } : x)))}
+                          className="w-full bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] px-2 py-1.5 text-xs font-bold text-[var(--color-text)]" />
+                      </div>
+                    )} />
+                  <p className="text-[10px] text-[var(--color-text-xmuted)]">{t('stock_photos_hint').replace('{n}', String(warnDays))}</p>
+                </div>
+              )}
+
               <div className="flex gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => setEditingIngredient(null)}
+                  onClick={closeEdit}
                   className="flex-1 py-3 bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)] rounded-[var(--radius-sm)] font-black text-xs uppercase tracking-widest hover:bg-[var(--color-bg-hover)] transition-all"
                 >
                   {t('cancel_btn')}
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 py-3 bg-[var(--color-text)] text-white rounded-[var(--radius-sm)] font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all shadow-lg"
+                  disabled={saving}
+                  className="flex-1 py-3 bg-[var(--color-text)] text-white rounded-[var(--radius-sm)] font-black text-xs uppercase tracking-widest hover:opacity-90 transition-all shadow-lg disabled:opacity-60"
                 >
-                  {t('save_btn')}
+                  {saving ? <><i className="fas fa-spinner fa-spin mr-1.5" aria-hidden="true"></i>{t('photo_saving')}</> : t('save_btn')}
                 </button>
               </div>
             </form>
@@ -496,7 +598,11 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
   );
 };
 
-const SECTIONS: { status: StockStatus; label: string; icon: string; className: string }[] = [
+/** Packages past or near their best-before date (from the packaging photos), above the other groups */
+const EXPIRY_SECTION: { status: 'expiring'; label: string; icon: string; className: string } =
+  { status: 'expiring', label: 'stock_sec_expiring', icon: 'fa-hourglass-half', className: 'text-red-700' };
+
+const SECTIONS: { status: StockStatus | 'expiring'; label: string; icon: string; className: string }[] = [
   { status: 'reorder', label: 'stock_sec_reorder', icon: 'fa-triangle-exclamation', className: 'text-amber-700' },
   { status: 'ordered', label: 'stock_sec_ordered', icon: 'fa-truck', className: 'text-sky-700' },
   { status: 'in_stock', label: 'stock_sec_in_stock', icon: 'fa-box', className: 'text-[var(--color-text-muted)]' },

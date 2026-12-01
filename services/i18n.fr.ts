@@ -1291,6 +1291,17 @@ const fr: Translations = {
   label_use_recipe: "Utiliser l'étiquette de la recette",
   label_remove_confirm: "Supprimer cette étiquette ?",
   photo_saving: "Enregistrement…",
+  stock_photos_label: "Photos de l'emballage",
+  stock_photos_hint: "Photographiez l'emballage avec le numéro de lot et la date de durabilité (jusqu'à 2 emballages). À partir de {n} jours avant cette date, l'ingrédient apparaît sous Expire bientôt.",
+  photo_lot: "Numéro de lot",
+  photo_best_before: "À consommer de préférence avant",
+  stock_sec_expiring: "Expire bientôt",
+  stock_best_before_short: "DDM {date}",
+  stock_expired_on: "Expiré depuis le {date}",
+  expiry_warning_label: "Alerte de durabilité",
+  expiry_warning_unit: "jours avant",
+  expiry_warning_help: "Dans Stock, un ingrédient passe sous Expire bientôt ce nombre de jours avant la date de durabilité sur la photo de son emballage. 0 = seulement le jour même.",
+  expiry_warning_saved: "Enregistré",
 };
 
 export default fr;

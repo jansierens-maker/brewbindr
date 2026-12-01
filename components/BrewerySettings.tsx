@@ -23,6 +23,8 @@ const BrewerySettings: React.FC = () => {
   const [sendingInvite, setSendingInvite] = useState(false);
   const [joinCode, setJoinCode] = useState('');
   const [joining, setJoining] = useState(false);
+  const [warnDays, setWarnDays] = useState('30');
+  const [warnSaved, setWarnSaved] = useState(false);
 
   const isAdmin = breweryRole === 'admin';
 
@@ -39,6 +41,7 @@ const BrewerySettings: React.FC = () => {
       const b = await breweryService.getBrewery(profile.brewery_id);
       setBrewery(b);
       if (b) setNewName(b.name);
+      if (typeof b?.expiry_warning_days === 'number') setWarnDays(String(b.expiry_warning_days));
 
       const m = await breweryService.getMembers(profile.brewery_id);
       setMembers(m);
@@ -61,6 +64,21 @@ const BrewerySettings: React.FC = () => {
       setBrewery({ ...brewery, name: newName });
       alert(t('brewery_name_updated'));
     } catch (err) {
+      alert(t('brewery_name_update_failed'));
+    }
+  };
+
+  const handleSaveWarnDays = async () => {
+    const days = Math.round(Number(warnDays));
+    if (!brewery || !Number.isFinite(days) || days < 0 || days > 365) return;
+    try {
+      await breweryService.setExpiryWarningDays(brewery.id, days);
+      setBrewery({ ...brewery, expiry_warning_days: days });
+      setWarnDays(String(days));
+      setWarnSaved(true);
+      setTimeout(() => setWarnSaved(false), 2500);
+    } catch (err) {
+      console.error('Expiry warning could not be saved:', (err as Error).message);
       alert(t('brewery_name_update_failed'));
     }
   };
@@ -195,6 +213,24 @@ const BrewerySettings: React.FC = () => {
         )}
 
         {profile?.brewery_id && <PhotoUsage breweryId={profile.brewery_id} />}
+
+        {isAdmin && (
+          <div className="space-y-2 pt-4 border-t border-stone-100">
+            <label htmlFor="expiry-warning-days" className="text-[10px] font-black text-stone-400 uppercase tracking-widest">{t('expiry_warning_label')}</label>
+            <div className="flex flex-wrap items-center gap-2">
+              <input id="expiry-warning-days" name="expiry_warning_days" type="number" min={0} max={365} step={1} maxLength={3}
+                value={warnDays} onChange={e => setWarnDays(e.target.value)}
+                className="w-24 px-4 py-3 bg-stone-50 border border-stone-200 rounded-xl font-bold focus:ring-2 focus:ring-amber-500/20 outline-none" />
+              <span className="text-sm font-bold text-stone-600">{t('expiry_warning_unit')}</span>
+              <button type="button" onClick={handleSaveWarnDays}
+                className="px-6 py-3 bg-stone-900 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-black transition-all">
+                {t('save_btn')}
+              </button>
+              {warnSaved && <span role="status" className="text-xs font-bold text-green-700"><i className="fas fa-check mr-1" aria-hidden="true"></i>{t('expiry_warning_saved')}</span>}
+            </div>
+            <p className="text-xs text-stone-500">{t('expiry_warning_help')}</p>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

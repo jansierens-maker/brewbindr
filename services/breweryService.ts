@@ -68,6 +68,13 @@ export const breweryService = {
     if (error) throw error;
   },
 
+  /** Days before a package's best-before date that the stock warns (brewery admin) */
+  async setExpiryWarningDays(id: string, days: number) {
+    if (!supabase) return;
+    const { error } = await supabase.from('breweries').update({ expiry_warning_days: days }).eq('id', id);
+    if (error) throw error;
+  },
+
   async getMembers(breweryId: string) {
     if (!supabase) return [];
     const { data, error } = await supabase

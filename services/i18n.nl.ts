@@ -1291,6 +1291,17 @@ const nl: Translations = {
   label_use_recipe: "Etiket van het recept gebruiken",
   label_remove_confirm: "Dit etiket verwijderen?",
   photo_saving: "Bewaren…",
+  stock_photos_label: "Foto's van de verpakking",
+  stock_photos_hint: "Fotografeer de verpakking met lotnummer en houdbaarheidsdatum (tot 2 verpakkingen). Vanaf {n} dagen voor die datum staat het ingrediënt onder Vervalt binnenkort.",
+  photo_lot: "Lotnummer",
+  photo_best_before: "Ten minste houdbaar tot",
+  stock_sec_expiring: "Vervalt binnenkort",
+  stock_best_before_short: "THT {date}",
+  stock_expired_on: "Vervallen sinds {date}",
+  expiry_warning_label: "Waarschuwing houdbaarheid",
+  expiry_warning_unit: "dagen vooraf",
+  expiry_warning_help: "In Voorraad komt een ingrediënt zoveel dagen voor de houdbaarheidsdatum op de foto van de verpakking onder Vervalt binnenkort. 0 = pas op de dag zelf.",
+  expiry_warning_saved: "Opgeslagen",
 };
 
 export default nl;
