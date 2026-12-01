@@ -74,6 +74,8 @@ const TEST_PASSWORD = process.env.TEST_USER_PASSWORD!;
 const SIGN_IN = /^(sign in|aanmelden|se connecter)$/i;
 const EMAIL = /e-?mail/i;
 const PASSWORD = /password|wachtwoord|mot de passe/i;
+const WHATS_NEW = /what's new|wat is nieuw|quoi de neuf/i;
+const GOT_IT = /^(got it|begrepen|compris)$/i;
 
 // Tables the app loads after signing in (see fetchAppData in services/supabaseService.ts)
 const DATA_TABLES = ['recipes', 'fermentables', 'hops', 'cultures', 'miscs', 'styles', 'waters'];
@@ -116,4 +118,10 @@ export async function login(page: Page) {
   }
   // The app puts the data in its state once all of its requests are in
   await page.waitForTimeout(300);
+  // After a new release the test account first sees "What's new" once: close it
+  const whatsNew = page.getByRole('dialog', { name: WHATS_NEW });
+  if (await whatsNew.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await whatsNew.getByRole('button', { name: GOT_IT }).click();
+    await expect(whatsNew).toHaveCount(0);
+  }
 }

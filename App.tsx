@@ -11,6 +11,8 @@ const OwnLibrary = lazy(() => import('./components/OwnLibrary'));
 const PublicLibrary = lazy(() => import('./components/PublicLibrary'));
 const GlobalSearch = lazy(() => import('./components/GlobalSearch'));
 const ExportLanguageDialog = lazy(() => import('./components/ExportLanguageDialog'));
+const WhatsNewDialog = lazy(() => import('./components/WhatsNewDialog'));
+import { hasUnseenRelease, LATEST_RELEASE_ID } from './services/whatsNew';
 import type { LibrarySection } from './services/libraryTypes';
 import type { OwnSection } from './components/OwnLibrary';
 const PrintView = lazy(() => import('./components/PrintView'));
@@ -141,6 +143,10 @@ const AppContent: React.FC = () => {
     [user?.id, profile?.brewery_id, profile?.brewery_role, isAdmin],
   );
   const lang = preferences.language;
+  // "What's new": once per release, for signed-in users only, after their profile is loaded
+  const showWhatsNew = !!user && !!profile && profile.id === user.id && !authLoading && !passwordRecovery
+    && hasUnseenRelease(preferences.lastSeenRelease);
+  const markReleaseSeen = useCallback(() => updatePreferences({ lastSeenRelease: LATEST_RELEASE_ID }), [updatePreferences]);
   // The screen of the URL the app was opened on (a refresh or a shared link)
   const openedOn = useRef(initialRoute(window.location.pathname));
   const [view, setView] = useState<View>(openedOn.current.route.view);
@@ -1811,6 +1817,13 @@ const AppContent: React.FC = () => {
                   what={exportAsk.kind === 'recipe' ? exportAsk.recipe.name : t('export_lang_library')}
                   onClose={() => setExportAsk(null)}
                   onExport={l => { const ask = exportAsk; setExportAsk(null); if (ask.kind === 'recipe') handleExportRecipeBeerXml(ask.recipe, l); else handleExportLibraryBeerXml(l); }} />
+              </Suspense>
+            )}
+            {showWhatsNew && (
+              <Suspense fallback={null}>
+                <WhatsNewDialog lastSeen={preferences.lastSeenRelease} accountCreatedAt={user?.created_at}
+                  onDone={markReleaseSeen}
+                  onShowAll={() => { setView('help'); setTimeout(() => document.getElementById('whats-new')?.scrollIntoView({ behavior: 'smooth' }), 400); }} />
               </Suspense>
             )}
             {globalSearchOpen && (
