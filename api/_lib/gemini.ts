@@ -53,6 +53,8 @@ export interface AiLogLine {
   model?: string;
   /** Sign-in check and daily limit */
   authMs?: number;
+  /** Streaming: until the first piece of text */
+  firstMs?: number;
   /** Gemini, all attempts together */
   geminiMs?: number;
   totalMs: number;
