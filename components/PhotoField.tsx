@@ -12,6 +12,9 @@ export interface PhotoDraft {
   /** Thumbnail or object URL to show */
   url?: string;
   ai?: PhotoColourEstimate | null;
+  /** Packaging photos: lot number and best-before date (YYYY-MM-DD) */
+  lot?: string;
+  best_before?: string;
   /** Size of the original file, to show what resizing saved */
   originalBytes?: number;
 }

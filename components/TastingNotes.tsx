@@ -173,7 +173,7 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
     if (!canSave) return;
     const { guest_name, ...rest } = note;
     const changes = photosEnabled ? photoChanges(originalPhotos, photos) : undefined;
-    const hasChanges = !!changes && (changes.add.length + changes.remove.length + changes.ai.length > 0);
+    const hasChanges = !!changes && (changes.add.length + changes.remove.length + changes.update.length > 0);
     onSave(forGuest ? { ...rest, guest_name: guestName } : rest, hasChanges ? changes : undefined);
   };
 

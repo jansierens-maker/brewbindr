@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient';
 import { Photo, PhotoColourEstimate, PhotoKind, PhotoTargetType } from '../types';
 import {
-  fitWithin, MAX_ORIGINAL_BYTES, PhotoChangeSet, PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, photoErrorKey, photoPath, THUMB_MAX_BYTES, THUMB_MAX_SIDE,
+  fitWithin, MAX_ORIGINAL_BYTES, PhotoChangeSet, PhotoDetails, PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, photoErrorKey, photoPath, THUMB_MAX_BYTES, THUMB_MAX_SIDE,
 } from './photos';
 
 const BUCKET = 'photos';
@@ -123,7 +123,7 @@ export const photoService = {
   /** Adds a photo: first the row (the database checks rights and limits), then the files. */
   async add(
     breweryId: string, kind: PhotoKind, targetType: PhotoTargetType, targetId: string,
-    prepared: PreparedPhoto, ai?: PhotoColourEstimate | null,
+    prepared: PreparedPhoto, details: PhotoDetails = {},
   ): Promise<Photo> {
     const client = supabase;
     if (!client) throw new PhotoError('photo_upload_failed');
@@ -138,7 +138,9 @@ export const photoService = {
       thumb_bytes: prepared.thumb.size,
       width: prepared.width,
       height: prepared.height,
-      ai: ai ?? null,
+      ai: details.ai ?? null,
+      lot: details.lot ?? null,
+      best_before: details.best_before ?? null,
     };
     const { data, error } = await client.from('photos').insert(row).select().single();
     if (error || !data) {
@@ -158,11 +160,28 @@ export const photoService = {
     return photo;
   },
 
-  async setAi(id: string, ai: PhotoColourEstimate | null) {
+  /** Saves the estimate, lot or best-before date of a stored photo */
+  async setDetails(id: string, details: PhotoDetails) {
     const client = supabase;
     if (!client) return;
-    const { error } = await client.from('photos').update({ ai }).eq('id', id);
-    if (error) console.error('Photo estimate could not be saved:', error.message);
+    const { error } = await client.from('photos').update(details).eq('id', id);
+    if (error) {
+      console.error('Photo details could not be saved:', error.message);
+      throw new PhotoError('photo_upload_failed');
+    }
+  },
+
+  /** All photos of one kind in a brewery (e.g. every packaging photo for the stock), oldest first */
+  async listKind(breweryId: string, kind: PhotoKind): Promise<Photo[]> {
+    const client = supabase;
+    if (!client) return [];
+    const { data, error } = await client.from('photos').select('*')
+      .eq('brewery_id', breweryId).eq('kind', kind).order('created_at');
+    if (error) {
+      console.error('Photos could not be read:', error.message);
+      return [];
+    }
+    return (data || []) as Photo[];
   },
 
   /** Deletes a photo; its files go via the trash */
@@ -258,9 +277,9 @@ export const applyPhotoChanges = async (
   let failed: string | null = null;
   const note = (e: unknown) => { failed ||= e instanceof PhotoError ? e.key : 'photo_upload_failed'; };
   for (const id of changes.remove) await photoService.remove(id).catch(note);
-  for (const { id, ai } of changes.ai) await photoService.setAi(id, ai);
-  for (const { prepared, ai } of changes.add) {
-    await photoService.add(breweryId, kind, targetType, targetId, prepared, ai).catch(note);
+  for (const { id, ...details } of changes.update) await photoService.setDetails(id, details).catch(note);
+  for (const { prepared, ...details } of changes.add) {
+    await photoService.add(breweryId, kind, targetType, targetId, prepared, details).catch(note);
   }
   return failed;
 };

@@ -40,6 +40,8 @@ export interface Brewery {
   id: string;
   name: string;
   created_at: string;
+  /** Warn this many days before a package's best-before date (Voorraad) */
+  expiry_warning_days?: number;
 }
 
 export interface Invitation {

@@ -1295,6 +1295,17 @@ export const en = {
   label_use_recipe: "Use the recipe's label",
   label_remove_confirm: "Remove this label?",
   photo_saving: "Saving…",
+  stock_photos_label: "Packaging photos",
+  stock_photos_hint: "Photograph the package with its lot number and best-before date (up to 2 packages). From {n} days before that date the ingredient appears under Expiring soon.",
+  photo_lot: "Lot number",
+  photo_best_before: "Best before",
+  stock_sec_expiring: "Expiring soon",
+  stock_best_before_short: "Best before {date}",
+  stock_expired_on: "Expired {date}",
+  expiry_warning_label: "Best-before warning",
+  expiry_warning_unit: "days before",
+  expiry_warning_help: "In Stock, an ingredient moves to Expiring soon this many days before the best-before date on its packaging photo. 0 = only on the day itself.",
+  expiry_warning_saved: "Saved",
 };
 
 export type TranslationKey = keyof typeof en;

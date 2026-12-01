@@ -2283,6 +2283,8 @@ const AppContent: React.FC = () => {
                   ingredients={library}
                   recipes={recipes.filter(r => r.status !== 'approved' && (!r.brewery_id || r.brewery_id === profile?.brewery_id))}
                   readOnly={!libraryManager}
+                  breweryId={profile?.brewery_id || undefined}
+                  photosEnabled={photosEnabled}
                   onUpdate={async (item) => {
                     setLibrary(prev => prev.map(l => l.id === item.id ? item : l));
                     if (user?.id) {
