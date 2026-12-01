@@ -23,7 +23,7 @@ const CATEGORY_KEYS: Record<string, string> = {
   breweries: 'backup_cat_breweries', profiles: 'backup_cat_profiles', recipes: 'backup_cat_recipes', brew_logs: 'backup_cat_brews',
   tasting_notes: 'backup_cat_tasting', fermentables: 'backup_cat_fermentables', hops: 'backup_cat_hops', cultures: 'backup_cat_cultures',
   miscs: 'backup_cat_miscs', styles: 'backup_cat_styles', mash_profiles: 'backup_cat_mash', equipment: 'backup_cat_equipment',
-  waters: 'backup_cat_waters', stock: 'backup_cat_stock', photos: 'backup_cat_photos',
+  waters: 'backup_cat_waters', stock: 'backup_cat_stock', stock_lots: 'backup_cat_lots', photos: 'backup_cat_photos',
 };
 
 /** The photo part of the backup is loaded only when it is used */
@@ -82,7 +82,7 @@ const BackupRestore: React.FC<Props> = ({ mode, brewery }) => {
       if (mode === 'brewery') {
         if (!isBreweryBackup(json)) { alert(tr(json?.format === 'brewbindr-full-backup' ? 'backup_is_full' : 'backup_not_brewery')); return; }
         const backup = json as BreweryBackup;
-        const plan: RestorePlan = await planBreweryRestore(backup, brewery!.id, await backupService.existingRows(brewery!.id));
+        const plan: RestorePlan = await planBreweryRestore(backup, brewery!.id, await backupService.existingRows(brewery!.id), await backupService.existingLotIds(brewery!.id));
         const counts = { ...plan.counts } as Counts;
         const photoRows = files ? validPhotoRows(backup.tables.photos) : [];
         let photos: Awaited<ReturnType<typeof planPhotoRestore>> | null = null;

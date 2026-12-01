@@ -14,6 +14,11 @@ export type DataTable = typeof DATA_TABLES[number];
 
 export interface BackupRow { id: string; data: Record<string, unknown>; status?: string }
 export interface StockBackupRow { ingredient_type: string; ingredient_id: string; amount: number; unit: string; target: number | null }
+/** A batch of the stock (lot, date) */
+export interface LotBackupRow {
+  id: string; ingredient_type: string; ingredient_id: string;
+  lot: string | null; date: string | null; date_kind: 'best_before' | 'use_by'; quantity: number | null;
+}
 
 /** A photo in a backup with photos (ZIP): its row; the files are photoFileName(row) and its thumbnail */
 export interface PhotoBackupRow {
@@ -36,7 +41,7 @@ export interface BreweryBackup {
   exported_at: string;
   brewery: { id: string; name: string };
   /** photos: only in a backup with photos (ZIP); the restore RPC never gets them */
-  tables: Partial<Record<DataTable, BackupRow[]>> & { stock?: StockBackupRow[]; photos?: PhotoBackupRow[] };
+  tables: Partial<Record<DataTable, BackupRow[]>> & { stock?: StockBackupRow[]; stock_lots?: LotBackupRow[]; photos?: PhotoBackupRow[] };
 }
 
 /** Name of the backup's JSON inside a backup with photos */
@@ -55,7 +60,7 @@ export const imageMime = (head: Uint8Array): 'image/webp' | 'image/jpeg' | null 
 };
 
 const PHOTO_KINDS = ['tasting', 'label', 'ingredient'];
-const PHOTO_TARGETS = ['tasting_note', 'recipe', 'brew_log', 'fermentable', 'hop', 'culture', 'misc'];
+const PHOTO_TARGETS = ['tasting_note', 'recipe', 'brew_log', 'fermentable', 'hop', 'culture', 'misc', 'stock_lot'];
 
 /** Keeps the well-formed photo rows of a backup (anything else in the file is ignored) */
 export const validPhotoRows = (rows: unknown): PhotoBackupRow[] =>
@@ -88,10 +93,10 @@ export const planPhotoRestore = async (
 
 export interface ExistingRow { id: string; name?: string; status?: string }
 
-export type RestoreCounts = Partial<Record<DataTable | 'stock', { added: number; updated: number }>>;
+export type RestoreCounts = Partial<Record<DataTable | 'stock' | 'stock_lots', { added: number; updated: number }>>;
 
 export interface RestorePlan {
-  tables: Partial<Record<DataTable, BackupRow[]>> & { stock: StockBackupRow[] };
+  tables: Partial<Record<DataTable, BackupRow[]>> & { stock: StockBackupRow[]; stock_lots: LotBackupRow[] };
   counts: RestoreCounts;
   /** Rows left out because the brewery's item with that id is public now */
   skippedPublic: number;
@@ -139,6 +144,8 @@ export const planBreweryRestore = async (
   backup: BreweryBackup,
   targetBreweryId: string,
   existing: Partial<Record<DataTable, ExistingRow[]>>,
+  /** Ids of the brewery's batches, to count what is new */
+  existingLots: Set<string> = new Set(),
 ): Promise<RestorePlan> => {
   const sameBrewery = backup.brewery.id === targetBreweryId;
   const idMap = new Map<string, string>();
@@ -161,7 +168,7 @@ export const planBreweryRestore = async (
   }
 
   // 2. The rows with their new ids and references
-  const tables: RestorePlan['tables'] = { stock: [] };
+  const tables: RestorePlan['tables'] = { stock: [], stock_lots: [] };
   for (const table of DATA_TABLES) {
     const have = new Map((existing[table] ?? []).map(r => [r.id, r]));
     const out: BackupRow[] = [];
@@ -187,6 +194,21 @@ export const planBreweryRestore = async (
     .map(s => ({ ...s, ingredient_id: idMap.get(s.ingredient_id) ?? s.ingredient_id }))
     .filter(s => restored.has(s.ingredient_id));
   if (tables.stock.length) counts.stock = { added: tables.stock.length, updated: 0 };
+
+  // 4. Batches of the restored ingredients (their photos follow through idMap)
+  let lotsAdded = 0, lotsUpdated = 0;
+  for (const l of Array.isArray(backup.tables.stock_lots) ? backup.tables.stock_lots : []) {
+    const ingredient = idMap.get(l.ingredient_id) ?? l.ingredient_id;
+    if (!l || typeof l.id !== 'string' || !restored.has(ingredient)) continue;
+    const id = sameBrewery ? l.id : await derivedId(targetBreweryId, l.id);
+    idMap.set(l.id, id);
+    tables.stock_lots.push({
+      id, ingredient_type: l.ingredient_type, ingredient_id: ingredient, lot: l.lot ?? null, date: l.date ?? null,
+      date_kind: l.date_kind === 'use_by' ? 'use_by' : 'best_before', quantity: l.quantity ?? null,
+    });
+    if (existingLots.has(id)) lotsUpdated++; else lotsAdded++;
+  }
+  if (tables.stock_lots.length) counts.stock_lots = { added: lotsAdded, updated: lotsUpdated };
 
   return { tables, counts, skippedPublic, sameBrewery, idMap: Object.fromEntries(idMap) };
 };

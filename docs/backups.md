@@ -4,7 +4,7 @@ BrewBindr has three kinds of backup.
 
 | Backup | Who | What | Where |
 |---|---|---|---|
-| **Brewery backup** | brewery admin | the brewery's recipes, brews, tasting notes, ingredients with stock, mash and water profiles, beer styles, installations; optionally its photos | JSON file, or ZIP file with photos; Settings → Brewery |
+| **Brewery backup** | brewery admin | the brewery's recipes, brews, tasting notes, ingredients with stock and batches (lot, date), mash and water profiles, beer styles, installations; optionally its photos | JSON file, or ZIP file with photos; Settings → Brewery |
 | **Full backup** | app admin | all breweries, members (not their accounts), all data, the public library, stock | JSON file, Admin |
 | **Database dump** | automatic, weekly | the whole production database, accounts included | encrypted GitHub artifact, 90 days |
 

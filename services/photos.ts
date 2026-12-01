@@ -104,29 +104,3 @@ export const todayIso = (now = new Date()): string =>
 /** Whole days from today until a YYYY-MM-DD date (negative when it has passed) */
 export const daysUntil = (date: string, today: string): number =>
   Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
-
-export type ExpiryState = 'expired' | 'soon';
-
-/** The earliest best-before date per ingredient (from its packaging photos), and whether to warn */
-export interface IngredientExpiry {
-  bestBefore: string;
-  days: number;
-  state: ExpiryState | null;
-}
-
-/**
- * Per ingredient id: the package that expires first. Warns ('soon') from warnDays before that
- * date, and 'expired' from the day after it.
- */
-export const ingredientExpiry = (photos: Pick<Photo, 'target_id' | 'best_before'>[], today: string, warnDays: number): Map<string, IngredientExpiry> => {
-  const out = new Map<string, IngredientExpiry>();
-  for (const p of photos) {
-    if (!p.best_before) continue;
-    const date = p.best_before.slice(0, 10);
-    const known = out.get(p.target_id);
-    if (known && known.bestBefore <= date) continue;
-    const days = daysUntil(date, today);
-    out.set(p.target_id, { bestBefore: date, days, state: days < 0 ? 'expired' : days <= warnDays ? 'soon' : null });
-  }
-  return out;
-};

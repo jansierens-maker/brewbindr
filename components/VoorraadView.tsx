@@ -5,13 +5,16 @@ import ShoppingListDialog from './ShoppingListDialog';
 import { matchesQuery, ingredientSearchText } from '../services/search';
 import { displayName } from '../services/itemI18n';
 import { useTranslation } from '../App';
-import { LibraryIngredient, Photo, PhotoTargetType, Recipe } from '../types';
+import { LibraryIngredient, Photo, Recipe, StockLot } from '../types';
 import { TranslationKey } from '../services/i18n';
 import { applyPhotoChanges, photoService } from '../services/photoService';
 import { breweryService } from '../services/breweryService';
-import { ingredientExpiry, IngredientExpiry, PHOTOS_PER_ITEM, todayIso } from '../services/photos';
+import { todayIso } from '../services/photos';
+import { diffLots, lotDraft, LotWarning, lotWarnings } from '../services/stockLots';
+import { stockLotService } from '../services/stockLotService';
 import { formatDate } from '../services/tasting';
-import { PhotoDraft, PhotoField, photoChanges } from './PhotoField';
+import { photoChanges } from './PhotoField';
+import StockLotsEditor, { LotEditDraft } from './StockLotsEditor';
 import { GlassIndicator, MiniGlassBar } from './GlassIndicator';
 import StockBox from './StockBox';
 import { formatStockAmount, formatBrewNumber } from '../services/calculations';
@@ -23,7 +26,7 @@ interface VoorraadViewProps {
   readOnly?: boolean;
   /** The brewery's recipes, for the shopping list */
   recipes?: Recipe[];
-  /** Packaging photos (lot, best-before) and the expiry warning need a signed-in brewery member */
+  /** Batches (lot, date, photos) and the expiry warning need a signed-in brewery member */
   breweryId?: string;
   photosEnabled?: boolean;
 }
@@ -39,19 +42,24 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [editingIngredient, setEditingIngredient] = useState<LibraryIngredient | null>(null);
 
-  // Packaging photos: each holds the lot number and best-before date of one package
-  const [stockPhotos, setStockPhotos] = useState<Photo[]>([]);
-  const [photosVersion, setPhotosVersion] = useState(0);
+  // Batches: lot number, date (THT or TGT), quantity and up to 2 packaging photos each
+  const [lots, setLots] = useState<StockLot[]>([]);
+  const [lotPhotos, setLotPhotos] = useState<Photo[]>([]);
+  const [lotsVersion, setLotsVersion] = useState(0);
   const [warnDays, setWarnDays] = useState(30);
-  const [photoDrafts, setPhotoDrafts] = useState<PhotoDraft[]>([]);
+  const [lotDrafts, setLotDrafts] = useState<LotEditDraft[]>([]);
   const [photoError, setPhotoError] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (!photosEnabled || !breweryId) return;
     let live = true;
-    photoService.listKind(breweryId, 'ingredient').then(list => { if (live) setStockPhotos(list); });
+    Promise.all([stockLotService.list(breweryId), photoService.listKind(breweryId, 'ingredient')]).then(([l, p]) => {
+      if (!live) return;
+      setLots(l);
+      setLotPhotos(p.filter(x => x.target_type === 'stock_lot'));
+    });
     return () => { live = false; };
-  }, [photosEnabled, breweryId, photosVersion]);
+  }, [photosEnabled, breweryId, lotsVersion]);
   useEffect(() => {
     if (!photosEnabled || !breweryId) return;
     let live = true;
@@ -60,44 +68,66 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     });
     return () => { live = false; };
   }, [photosEnabled, breweryId]);
-  const expiry = useMemo(() => ingredientExpiry(stockPhotos, todayIso(), warnDays), [stockPhotos, warnDays]);
-  /** Best-before of the package that expires first; only for what is still in stock */
-  const expiryOf = (ing: LibraryIngredient): IngredientExpiry | undefined =>
-    (ing.stock?.amount ?? 0) > 0 ? expiry.get(ing.id) : undefined;
-  const photosOf = (ing: LibraryIngredient) => stockPhotos.filter(p => p.target_id === ing.id && p.target_type === ing.type);
+  const warnings = useMemo(() => lotWarnings(lots, todayIso(), warnDays), [lots, warnDays]);
+  /** The batch that expires first; only for what is still in stock */
+  const expiryOf = (ing: LibraryIngredient): LotWarning | undefined =>
+    (ing.stock?.amount ?? 0) > 0 ? warnings.get(ing.id) : undefined;
+  const lotsOf = (ing: LibraryIngredient) => lots.filter(l => l.ingredient_id === ing.id && l.ingredient_type === ing.type);
+  const photosOfLot = (id: string) => lotPhotos.filter(p => p.target_id === id);
 
   const startEdit = (ing: LibraryIngredient) => {
     if (readOnly) return;
     setEditingIngredient(ing);
     setEditUnit(ing.stock?.unit || getUnitOptions(ing.type)[0]);
-    const stored = photosOf(ing);
-    setPhotoDrafts(stored.map(p => ({ key: p.id, photo: p, lot: p.lot ?? '', best_before: p.best_before ?? '' })));
-    if (stored.length) {
-      photoService.urls(stored, true).then(urls =>
-        setPhotoDrafts(ds => ds.map(d => (d.photo && urls[d.photo.id] ? { ...d, url: urls[d.photo.id] } : d))));
+    const stored = lotsOf(ing);
+    setLotDrafts(stored.map(l => ({ ...lotDraft(l), photos: photosOfLot(l.id).map(p => ({ key: p.id, photo: p })) })));
+    const photos = stored.flatMap(l => photosOfLot(l.id));
+    if (photos.length) {
+      photoService.urls(photos, true).then(urls => setLotDrafts(ds => ds.map(d => ({
+        ...d, photos: d.photos.map(x => (x.photo && urls[x.photo.id] ? { ...x, url: urls[x.photo.id] } : x)),
+      }))));
     }
   };
-  const closeEdit = () => { setEditingIngredient(null); setPhotoDrafts([]); };
+  const closeEdit = () => { setEditingIngredient(null); setLotDrafts([]); };
 
-  /** Saves the packaging photos changed in the form; false when something failed */
-  const savePhotos = async (ing: LibraryIngredient): Promise<boolean> => {
+  /** Saves the batches and their photos changed in the form; false when something failed */
+  const saveLots = async (ing: LibraryIngredient): Promise<boolean> => {
     if (!photosEnabled || !breweryId) return true;
-    const changes = photoChanges(photosOf(ing), photoDrafts);
-    if (!changes.add.length && !changes.remove.length && !changes.update.length) return true;
-    const failed = await applyPhotoChanges(changes, breweryId, 'ingredient', ing.type as PhotoTargetType, ing.id);
-    setPhotosVersion(v => v + 1);
+    const ingredient = { ingredient_type: ing.type as StockLot['ingredient_type'], ingredient_id: ing.id };
+    const changes = diffLots(lotsOf(ing), lotDrafts, ingredient);
+    let failed: string | null = null;
+    try {
+      if (changes.insert.length || changes.update.length || changes.remove.length) await stockLotService.save(changes, breweryId);
+      for (const d of lotDrafts) {
+        const pc = photoChanges(photosOfLot(d.id), d.photos);
+        if (!pc.add.length && !pc.remove.length && !pc.update.length) continue;
+        failed ||= await applyPhotoChanges(pc, breweryId, 'ingredient', 'stock_lot', d.id);
+      }
+    } catch (e) {
+      failed = (e as Error).message.includes('stock_lot_limit') ? 'stock_lot_limit' : 'stock_lots_failed';
+    }
+    setLotsVersion(v => v + 1);
     if (failed) setPhotoError(t(failed as TranslationKey));
     return !failed;
   };
 
-  /** "THT 20 dec 2026" in the colour of the warning */
-  const expiryLine = (e: IngredientExpiry, className = '') => (
-    <span className={`text-[10px] font-bold ${e.state === 'expired' ? 'text-red-700' : e.state === 'soon' ? 'text-amber-700' : 'text-[var(--color-text-xmuted)]'} ${className}`}
-      data-testid="stock-expiry">
-      {e.state ? <i className={`fas ${e.state === 'expired' ? 'fa-circle-exclamation' : 'fa-hourglass-half'} mr-1`} aria-hidden="true"></i> : null}
-      {t(e.state === 'expired' ? 'stock_expired_on' : 'stock_best_before_short').replace('{date}', formatDate(e.bestBefore, lang))}
-    </span>
-  );
+  /** "2 zakjes · THT 20 dec 2026" in the colour of the warning */
+  const expiryLine = (w: LotWarning, unit: string | undefined, className = '') => {
+    const date = formatDate(w.lot.date ?? '', lang);
+    const kind = t(w.lot.date_kind === 'use_by' ? 'lot_short_use_by' : 'lot_short_best_before');
+    const text = w.state === 'use_by_expired' ? t('lot_ub_passed').replace('{date}', date)
+      : w.state === 'expired' ? t('lot_bb_passed').replace('{date}', date)
+      : `${kind} ${date}`;
+    const qty = w.lot.quantity !== null && w.lot.quantity !== undefined
+      ? `${formatStockAmount(w.lot.quantity, unit ?? '', lang)} ${unitText(w.lot.quantity, unit)} · ` : '';
+    const colour = w.state === 'use_by_expired' ? 'text-red-700' : w.state ? 'text-amber-700' : 'text-[var(--color-text-xmuted)]';
+    const icon = w.state === 'use_by_expired' ? 'fa-ban' : w.state === 'expired' ? 'fa-circle-exclamation' : 'fa-hourglass-half';
+    return (
+      <span className={`text-[10px] font-bold ${colour} ${className}`} data-testid="stock-expiry">
+        {w.state ? <i className={`fas ${icon} mr-1`} aria-hidden="true"></i> : null}{qty}{text}
+      </span>
+    );
+  };
   // The unit chosen in the edit form: sachets ask for the grams per sachet
   const [editUnit, setEditUnit] = useState('');
   /** "3 zakjes" / "1 zakje", other units as they are */
@@ -215,7 +245,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     });
     setPhotoError('');
     setSaving(true);
-    await savePhotos(editingIngredient);
+    await saveLots(editingIngredient);
     setSaving(false);
     closeEdit();
   };
@@ -373,7 +403,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       <div className="text-[10px] font-bold text-[var(--color-text-xmuted)] mt-1">
                         {amountText(ing)}
                       </div>
-                      {expiryOf(ing) ? expiryLine(expiryOf(ing)!, 'block mt-0.5') : null}
+                      {expiryOf(ing) ? expiryLine(expiryOf(ing)!, ing.stock?.unit, 'block mt-0.5') : null}
                       {ing.stock?.ordered ? (
                         <div className="text-[10px] font-bold text-sky-700 mt-0.5">{t('stock_ordered_short').replace('{n}', `${formatStockAmount(ing.stock.ordered, ing.stock.unit, lang)} ${unitText(ing.stock.ordered, ing.stock.unit)}`)}</div>
                       ) : null}
@@ -404,7 +434,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       >
                         <td className="px-4 py-3">
                           <div className="text-sm font-bold text-[var(--color-text)]">{displayName(ing, lang)}</div>
-                          {expiryOf(ing) ? expiryLine(expiryOf(ing)!, 'block') : null}
+                          {expiryOf(ing) ? expiryLine(expiryOf(ing)!, ing.stock?.unit, 'block') : null}
                         </td>
                         <td className="px-4 py-3">
                           <div className="text-[10px] font-black uppercase tracking-widest text-[var(--color-text-xmuted)]">{ing.type}</div>
@@ -538,7 +568,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                         onUpdate(receive(ing, qty));
                         setPhotoError('');
                         setSaving(true);
-                        savePhotos(ing).finally(() => { setSaving(false); closeEdit(); });
+                        saveLots(ing).finally(() => { setSaving(false); closeEdit(); });
                       }}
                       className="px-3 py-2 rounded-[var(--radius-sm)] bg-sky-700 text-white text-xs font-black uppercase tracking-widest">
                       {t('stock_receive')}
@@ -549,24 +579,8 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
               ) : null}
 
               {photosEnabled && breweryId && (
-                <div className="pt-3 border-t border-[var(--color-border)] space-y-1" data-testid="stock-photos">
-                  <PhotoField id="stock_photos" label={t('stock_photos_label')} drafts={photoDrafts} onChange={setPhotoDrafts}
-                    max={PHOTOS_PER_ITEM.ingredient}
-                    renderExtra={d => (
-                      <div className="space-y-1.5">
-                        <label htmlFor={`stock_lot_${d.key}`} className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{t('photo_lot')}</label>
-                        <input id={`stock_lot_${d.key}`} name={`stock_lot_${d.key}`} type="text" maxLength={60} value={d.lot ?? ''}
-                          placeholder={t('photo_lot')}
-                          onChange={e => setPhotoDrafts(ds => ds.map(x => (x.key === d.key ? { ...x, lot: e.target.value } : x)))}
-                          className="w-full bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] px-2 py-1.5 text-xs font-bold text-[var(--color-text)]" />
-                        <label htmlFor={`stock_bb_${d.key}`} className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest">{t('photo_best_before')}</label>
-                        <input id={`stock_bb_${d.key}`} name={`stock_bb_${d.key}`} type="date" maxLength={10} value={d.best_before ?? ''}
-                          onChange={e => setPhotoDrafts(ds => ds.map(x => (x.key === d.key ? { ...x, best_before: e.target.value } : x)))}
-                          className="w-full bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] px-2 py-1.5 text-xs font-bold text-[var(--color-text)]" />
-                      </div>
-                    )} />
-                  <p className="text-[10px] text-[var(--color-text-xmuted)]">{t('stock_photos_hint').replace('{n}', String(warnDays))}</p>
-                </div>
+                <StockLotsEditor drafts={lotDrafts} onChange={setLotDrafts} warnDays={warnDays}
+                  unitLabel={(editUnit || getUnitOptions(editingIngredient.type)[0]) === 'zakje' ? t('unit_sachets') : (editUnit || getUnitOptions(editingIngredient.type)[0])} />
               )}
 
               <div className="flex gap-3 pt-4">
