@@ -21,6 +21,8 @@ export interface UserPreferences {
   refractometerWcf?: number; // wort correction factor of the refractometer (default 1.04)
   /** ABV formula: 'hall' (accurate, default) or 'simple' ((OG − FG) × 131.25) */
   abvFormula?: AbvFormula;
+  /** Id of the newest release whose "What's new" the user has seen (data/releases.ts) */
+  lastSeenRelease?: string;
 }
 
 export type BreweryRole = 'admin' | 'brewmaster' | 'brewer' | 'taster';

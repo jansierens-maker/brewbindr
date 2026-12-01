@@ -1,6 +1,8 @@
 import React from 'react';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
+import { RELEASES } from '../data/releases';
+import ReleaseNotes from './ReleaseNotes';
 
 const TIPS = [
   'help_tips_library',
@@ -22,6 +24,16 @@ const HelpView: React.FC = () => {
         <h2 className="text-4xl font-black text-stone-900 mb-2">{t('help_title')}</h2>
         <p className="text-stone-500 font-medium">{t('help_subtitle')}</p>
       </div>
+
+      <section id="whats-new" aria-labelledby="whats_new_heading" className="bg-white p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6 scroll-mt-24">
+        <div className="flex items-center gap-3">
+          <div className="bg-amber-100 p-3 rounded-2xl text-amber-600">
+            <i className="fas fa-gift text-2xl" aria-hidden="true"></i>
+          </div>
+          <h3 id="whats_new_heading" className="text-2xl font-black text-stone-900">{t('whats_new_title')}</h3>
+        </div>
+        <ReleaseNotes releases={RELEASES} lang={lang} idPrefix="help_release" />
+      </section>
 
       <section className="bg-white p-8 rounded-3xl border border-stone-200 shadow-sm space-y-6">
         <div className="flex items-center gap-3">
