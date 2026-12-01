@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
 import { consumeAiQuota } from './_lib/aiQuota.js';
+import { logAi, usageOf, withThinking } from './_lib/gemini.js';
 import { ATTEMPT_TIMEOUT_MS, buildPrompt, callWithRetry, clientMessage, parseWithReport, validateInput } from './_lib/translate.js';
 
 /**
@@ -30,9 +31,10 @@ export default async function handler(req: any, res: any) {
     global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false },
   });
-  const { data: { user }, error: authError } = await client.auth.getUser(token);
+  const started = Date.now();
+  // Both at the same time: one Supabase round trip instead of two
+  const [{ data: { user }, error: authError }, { data: admin, error: adminError }] = await Promise.all([client.auth.getUser(token), client.rpc('is_admin')]);
   if (authError || !user) return res.status(401).json({ error: 'Invalid or expired session' });
-  const { data: admin, error: adminError } = await client.rpc('is_admin');
   if (adminError) {
     console.error('Admin check failed:', adminError.message);
     return res.status(503).json({ error: 'Service is currently unavailable.' });
@@ -45,6 +47,7 @@ export default async function handler(req: any, res: any) {
 
   // One request counts once, whatever the retries below (#218)
   if (!(await consumeAiQuota(res, token))) return;
+  const authMs = Date.now() - started;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -54,21 +57,18 @@ export default async function handler(req: any, res: any) {
 
   const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
   const prompt = buildPrompt(input.items);
-  const started = Date.now();
+  const geminiStart = Date.now();
   const result = await callWithRetry(async model => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
     try {
-      const response = await ai.models.generateContent({
-        model,
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: { responseMimeType: 'application/json', abortSignal: controller.signal, httpOptions: { timeout: ATTEMPT_TIMEOUT_MS } },
-      });
-      const u = response.usageMetadata;
+      const response = await withThinking('translate-items',
+        { responseMimeType: 'application/json', abortSignal: controller.signal, httpOptions: { timeout: ATTEMPT_TIMEOUT_MS } },
+        config => ai.models.generateContent({ model, contents: [{ role: 'user', parts: [{ text: prompt }] }], config }));
       return {
         text: response.text || '',
         finishReason: response.candidates?.[0]?.finishReason,
-        usage: { prompt: u?.promptTokenCount, output: u?.candidatesTokenCount, thoughts: u?.thoughtsTokenCount, total: u?.totalTokenCount },
+        usage: usageOf(response),
       };
     } catch (e: any) {
       throw new Error(controller.signal.aborted ? `Timed out after ${ATTEMPT_TIMEOUT_MS / 1000} s` : (e?.message || 'Unknown error'));
@@ -80,14 +80,17 @@ export default async function handler(req: any, res: any) {
   const report = result.answer ? parseWithReport(result.answer.text || '', input.items, result.answer.finishReason) : undefined;
   // Counts only, no content, in the server log
   console.log('translate-items', JSON.stringify({
-    items: input.items.length, attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`),
-    finishReason: result.answer?.finishReason, parsed: report?.items.length, missing: report?.missingIds.length, ms: Date.now() - started,
+    items: input.items.length, finishReason: result.answer?.finishReason, parsed: report?.items.length, missing: report?.missingIds.length,
   }));
+  logAi({
+    endpoint: 'translate-items', ok: !!result.answer, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started,
+    attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`), usage: result.answer?.usage,
+  });
 
   const debugInfo = debug ? {
     attempts: result.attempts,
     model: result.model,
-    durationMs: Date.now() - started,
+    durationMs: Date.now() - geminiStart,
     finishReason: result.answer?.finishReason,
     usage: result.answer?.usage,
     prompt,
