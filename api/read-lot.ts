@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { authorizeAi } from './_lib/aiQuota.js';
+import { authorizeAi, finishAi } from './_lib/aiQuota.js';
 import { logAi, PHOTO_ATTEMPT_TIMEOUT_MS, PHOTO_PLAN, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
 import { CONFIDENCE } from './_lib/photoColour.js';
@@ -19,12 +19,14 @@ export default async function handler(req: any, res: any) {
   const { image, mime, ingredient } = req.body;
 
   // Sign-in check and daily limit (counted only for valid requests), together
-  if (!(await authorizeAi(res, req.headers.authorization?.split(' ')[1]))) return;
+  const call = await authorizeAi(res, req.headers.authorization?.split(' ')[1], 'read-lot');
+  if (!call) return;
   const authMs = Date.now() - started;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("GEMINI_API_KEY is not configured");
+    await finishAi(call, { ok: false, error: 'GEMINI_API_KEY is not configured' });
     return res.status(500).json({ error: 'AI service is currently unavailable.' });
   }
 
@@ -51,6 +53,7 @@ export default async function handler(req: any, res: any) {
       endpoint: 'read-lot', ok: !!result.answer, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started,
       attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`), usage: result.answer?.usage,
     });
+    await finishAi(call, { ok: !!result.answer, model: result.model, attempts: result.attempts.length, error: result.error });
     if (!result.answer) {
       console.error("API Error:", result.error || "Unknown error occurred");
       return res.status(503).json({ error: 'AI service is currently unavailable.' });
@@ -60,6 +63,7 @@ export default async function handler(req: any, res: any) {
     res.status(200).json(reading);
   } catch (e: any) {
     console.error("API Error:", e?.message || "Unknown error occurred");
+    await finishAi(call, { ok: false, error: e?.message || 'Unknown error' });
     res.status(500).json({ error: 'An error occurred while reading the photo. Please try again later.' });
   }
 }

@@ -71,37 +71,85 @@ describe('sign-in check and daily limit together', () => {
     let pending = 0, most = 0;
     const track = <T,>(v: T) => { pending++; most = Math.max(most, pending); return new Promise<T>(r => setTimeout(() => { pending--; r(v); }, 5)); };
     supabase.getUser.mockImplementation(() => track({ data: { user: { id: 'u1' } }, error: null }));
-    supabase.rpc.mockImplementation(() => track({ data: { allowed: true, limit: 10 }, error: null }));
+    supabase.rpc.mockImplementation(() => track({ data: { allowed: true, limit: 10, call_id: 7, secret: 's' }, error: null }));
     const res = fakeRes();
-    expect(await authorizeAi(res, 'tok')).toBe(true);
+    expect(await authorizeAi(res, 'tok', 'read-lot')).toMatchObject({ id: 7, secret: 's' });
     expect(most).toBe(2);
-    expect(supabase.rpc).toHaveBeenCalledWith('consume_ai_quota');
+    expect(supabase.rpc).toHaveBeenCalledWith('start_ai_call', { p_endpoint: 'read-lot' });
   });
 
   it('answers 401 without a token or for an invalid session, 429 at the limit, 503 when the check fails', async () => {
     const { authorizeAi, AI_LIMIT_CODE } = await import('../../api/_lib/aiQuota');
     let res = fakeRes();
-    expect(await authorizeAi(res, undefined)).toBe(false);
+    expect(await authorizeAi(res, undefined, 'read-lot')).toBeNull();
     expect(res.statusCode).toBe(401);
     expect(supabase.rpc).not.toHaveBeenCalled();
 
     supabase.getUser.mockResolvedValue({ data: { user: null }, error: { message: 'bad jwt' } });
     supabase.rpc.mockResolvedValue({ data: null, error: { message: 'JWT expired' } });
     res = fakeRes();
-    expect(await authorizeAi(res, 'tok')).toBe(false);
+    expect(await authorizeAi(res, 'tok', 'read-lot')).toBeNull();
     expect(res.statusCode).toBe(401);
 
     supabase.getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
     supabase.rpc.mockResolvedValue({ data: { allowed: false, limit: 10 }, error: null });
     res = fakeRes();
-    expect(await authorizeAi(res, 'tok')).toBe(false);
+    expect(await authorizeAi(res, 'tok', 'read-lot')).toBeNull();
     expect(res.statusCode).toBe(429);
     expect(res.body.code).toBe(AI_LIMIT_CODE);
 
     supabase.rpc.mockResolvedValue({ data: null, error: { message: 'down' } });
     res = fakeRes();
-    expect(await authorizeAi(res, 'tok')).toBe(false);
+    expect(await authorizeAi(res, 'tok', 'read-lot')).toBeNull();
     expect(res.statusCode).toBe(503);
+  });
+});
+
+describe('AI calls are recorded (usage overview, #218)', () => {
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://example.supabase.co';
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'anon';
+    supabase.getUser.mockReset();
+    supabase.rpc.mockReset();
+  });
+
+  it('falls back to the old daily limit while the database lacks start_ai_call', async () => {
+    const { authorizeAi } = await import('../../api/_lib/aiQuota');
+    supabase.getUser.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
+    supabase.rpc.mockImplementation(async (name: string) => name === 'start_ai_call'
+      ? { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.start_ai_call' } }
+      : { data: { allowed: true, limit: 10 }, error: null });
+    const call = await authorizeAi(fakeRes(), 'tok', 'generate-recipe');
+    expect(call).not.toBeNull();
+    expect(call!.id).toBeUndefined();
+    expect(supabase.rpc).toHaveBeenLastCalledWith('consume_ai_quota');
+  });
+
+  it('records how a call ended, with the kind of error and its message only', async () => {
+    const { finishAi, userClient } = await import('../../api/_lib/aiQuota');
+    supabase.rpc.mockResolvedValue({ data: true, error: null });
+    const client = userClient('tok');
+    await finishAi({ client, id: 7, secret: 's', started: Date.now() }, {
+      ok: false, model: 'gemini-3.5-flash-lite', attempts: 2,
+      error: '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}',
+    });
+    expect(supabase.rpc).toHaveBeenCalledWith('finish_ai_call', expect.objectContaining({
+      p_id: 7, p_secret: 's', p_status: 'failed', p_model: 'gemini-3.5-flash-lite', p_attempts: 2,
+      p_error_kind: 'overloaded', p_error: 'This model is currently experiencing high demand.',
+    }));
+    supabase.rpc.mockClear();
+    await finishAi({ client, started: Date.now() }, { ok: true });
+    expect(supabase.rpc).not.toHaveBeenCalled();
+    supabase.rpc.mockRejectedValue(new Error('network'));
+    await expect(finishAi({ client, id: 8, secret: 's', started: Date.now() }, { ok: true })).resolves.toBeUndefined();
+  });
+
+  it('sorts errors into timeout, overloaded, Gemini error and other', async () => {
+    const { errorKind } = await import('../../api/_lib/gemini');
+    expect(errorKind('Timed out after 25 s')).toBe('timeout');
+    expect(errorKind('{"error":{"code":429,"status":"RESOURCE_EXHAUSTED"}}')).toBe('overloaded');
+    expect(errorKind('{"error":{"code":400,"status":"INVALID_ARGUMENT"}}')).toBe('gemini');
+    expect(errorKind('fetch failed')).toBe('other');
   });
 });
 

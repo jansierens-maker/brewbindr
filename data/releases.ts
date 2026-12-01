@@ -66,6 +66,15 @@ export const RELEASES: Release[] = [
         },
       },
       {
+        icon: 'fa-chart-column',
+        title: { en: 'Your AI use', nl: 'Je AI-gebruik', fr: 'Votre utilisation de l’IA' },
+        body: {
+          en: 'Settings → Account shows how many AI requests you used today and in the last 30 days, per function. Failed requests no longer count toward the daily limit.',
+          nl: 'Instellingen → Account toont hoeveel AI-aanvragen je vandaag en de laatste 30 dagen gebruikte, per functie. Mislukte aanvragen tellen niet meer mee voor de daglimiet.',
+          fr: 'Paramètres → Compte indique combien de demandes à l’IA vous avez utilisées aujourd’hui et ces 30 derniers jours, par fonction. Les demandes échouées ne comptent plus dans la limite quotidienne.',
+        },
+      },
+      {
         icon: 'fa-file-zipper',
         title: { en: 'Backup with photos', nl: "Backup met foto's", fr: 'Sauvegarde avec photos' },
         body: {

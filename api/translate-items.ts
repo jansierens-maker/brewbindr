@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { createClient } from "@supabase/supabase-js";
-import { consumeAiQuota } from './_lib/aiQuota.js';
+import { finishAi, startAi } from './_lib/aiQuota.js';
 import { logAi, usageOf, withThinking } from './_lib/gemini.js';
 import { ATTEMPT_TIMEOUT_MS, buildPrompt, callWithRetry, clientMessage, parseWithReport, validateInput } from './_lib/translate.js';
 
@@ -46,12 +46,14 @@ export default async function handler(req: any, res: any) {
   const debug = req.body?.debug === true;
 
   // One request counts once, whatever the retries below (#218)
-  if (!(await consumeAiQuota(res, token))) return;
+  const call = await startAi(res, client, 'translate-items');
+  if (!call) return;
   const authMs = Date.now() - started;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("GEMINI_API_KEY is not configured");
+    await finishAi(call, { ok: false, error: 'GEMINI_API_KEY is not configured' });
     return res.status(500).json({ error: 'AI service is currently unavailable.' });
   }
 
@@ -77,6 +79,7 @@ export default async function handler(req: any, res: any) {
     }
   });
 
+  await finishAi(call, { ok: !!result.answer, model: result.model, attempts: result.attempts.length, error: result.error });
   const report = result.answer ? parseWithReport(result.answer.text || '', input.items, result.answer.finishReason) : undefined;
   // Counts only, no content, in the server log
   console.log('translate-items', JSON.stringify({

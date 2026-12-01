@@ -6,6 +6,7 @@ import BrewerySettings from './BrewerySettings';
 import { canViewStock } from '../services/permissions';
 import NewPasswordForm from './NewPasswordForm';
 import InstallApp from './InstallApp';
+import AiUsage from './AiUsage';
 import { authService } from '../services/authService';
 
 const Settings: React.FC = () => {
@@ -343,6 +344,7 @@ const Settings: React.FC = () => {
                   </div>
                 </details>
               )}
+              {user && <AiUsage />}
             </div>
 
             {user && (
