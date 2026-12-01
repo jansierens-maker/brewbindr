@@ -86,3 +86,26 @@ export const diffLots = (
   }
   return { insert, update, remove: original.filter(l => !kept.has(l.id)).map(l => l.id) };
 };
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** A typed quantity as a number; empty, unreadable or negative counts as 0 */
+export const draftQuantity = (quantity: string): number => {
+  const q = parseFloat(quantity.replace(',', '.'));
+  return Number.isFinite(q) && q > 0 ? q : 0;
+};
+
+/** What the batches hold together (batches without a quantity count as 0) */
+export const lotsTotal = (quantities: (number | null | undefined)[]): number =>
+  round3(quantities.reduce<number>((sum, q) => sum + (typeof q === 'number' && q > 0 ? q : 0), 0));
+
+/**
+ * The part of the stock that is in no batch: the stock total minus what the batches hold.
+ * Never below 0; when the batches hold more, the total follows them on the next save.
+ */
+export const looseAmount = (total: number | undefined, lots: (number | null | undefined)[]): number =>
+  round3(Math.max(0, (total ?? 0) - lotsTotal(lots)));
+
+/** The stock total: what is in no batch plus what the batches hold */
+export const stockTotal = (loose: number, lots: (number | null | undefined)[]): number =>
+  round3(Math.max(0, loose) + lotsTotal(lots));

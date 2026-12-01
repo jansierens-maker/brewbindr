@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffLots, lotDraft, lotRow, lotState, lotWarnings } from '../../services/stockLots';
+import { diffLots, draftQuantity, looseAmount, lotDraft, lotRow, lotsTotal, lotState, lotWarnings, stockTotal } from '../../services/stockLots';
 import { makeBreweryBackup, planBreweryRestore, derivedId } from '../../services/backup';
 import { StockLot } from '../../types';
 
@@ -80,5 +80,29 @@ describe('batches in a backup', () => {
     expect(l.ingredient_id).toBe(await derivedId('brew-b', 'c1'));
     expect(l).toMatchObject({ lot: 'G0921', date_kind: 'use_by', quantity: 2 });
     expect(plan.idMap.l1).toBe(l.id);
+  });
+});
+
+describe('stock total and batches', () => {
+  it('adds up the batches, ignoring empty quantities', () => {
+    expect(lotsTotal([2, null, undefined, 1.5, -1])).toBe(3.5);
+    expect(lotsTotal([])).toBe(0);
+  });
+  it('reads typed quantities', () => {
+    expect(draftQuantity('1,5')).toBe(1.5);
+    expect(draftQuantity('')).toBe(0);
+    expect(draftQuantity('-2')).toBe(0);
+  });
+  it('splits the total into loose stock and batches', () => {
+    expect(looseAmount(5, [2])).toBe(3);
+    expect(looseAmount(5, [])).toBe(5);
+    expect(looseAmount(1, [2])).toBe(0);
+    expect(looseAmount(undefined, [null])).toBe(0);
+    expect(looseAmount(0.3, [0.1, 0.1])).toBe(0.1);
+  });
+  it('makes the total from loose stock and batches', () => {
+    expect(stockTotal(3, [2, null])).toBe(5);
+    expect(stockTotal(0, [1, 1])).toBe(2);
+    expect(stockTotal(-1, [1])).toBe(1);
   });
 });
