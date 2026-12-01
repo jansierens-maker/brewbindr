@@ -1318,7 +1318,7 @@ export const en = {
   ai_kind_gemini: "Gemini error",
   ai_kind_other: "Other error",
   ai_admin_attempts: "{n} attempts",
-  ai_admin_help: "Failed: no answer, not counted toward the daily limit. Stopped: the request was cut off at its time limit. Fallback: it worked, but needed another attempt or the lighter model. Only the error message is kept, never what the user entered; rows go after 90 days.",
+  ai_admin_help: "Failed: no answer, not counted toward the daily limit. Stopped: the request was cut off at its time limit. Fallback: it worked, but needed another attempt or the other model. Only the error message is kept, never what the user entered; rows go after 90 days.",
   photos_kind_tasting: "Tasting notes",
   photos_kind_label: "Labels",
   photos_kind_ingredient: "Ingredients",

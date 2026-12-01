@@ -163,13 +163,13 @@ describe('photo calls: a time limit per attempt, then the lighter model', () => 
     expect(await withTimeout(1000, async () => 'ok')).toBe('ok');
   });
 
-  it('moves on to the lighter model straight after a timeout', async () => {
+  it('starts with the lighter model and moves on to the full one straight after a timeout', async () => {
     const { PHOTO_PLAN } = await import('../../api/_lib/gemini');
     const { callWithRetry } = await import('../../api/_lib/translate');
     const seen: string[] = [];
     const r = await callWithRetry(async m => { seen.push(m); if (seen.length === 1) throw new Error('Timed out after 25 s'); return { text: '{}' }; },
       async () => {}, Date.now, PHOTO_PLAN);
-    expect(seen).toEqual(['gemini-3.5-flash', 'gemini-3.5-flash-lite']);
-    expect(r.model).toBe('gemini-3.5-flash-lite');
+    expect(seen).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash']);
+    expect(r.model).toBe('gemini-3.5-flash');
   });
 });

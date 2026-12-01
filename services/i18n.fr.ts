@@ -1314,7 +1314,7 @@ const fr: Translations = {
   ai_kind_gemini: "Erreur Gemini",
   ai_kind_other: "Autre erreur",
   ai_admin_attempts: "{n} tentatives",
-  ai_admin_help: "Échouée : pas de réponse, non comptée dans la limite quotidienne. Interrompue : la demande a été arrêtée à sa limite de temps. Repli : elle a abouti, mais après une nouvelle tentative ou avec le modèle plus léger. Seul le message d'erreur est conservé, jamais ce que l'utilisateur a saisi ; les données disparaissent après 90 jours.",
+  ai_admin_help: "Échouée : pas de réponse, non comptée dans la limite quotidienne. Interrompue : la demande a été arrêtée à sa limite de temps. Repli : elle a abouti, mais après une nouvelle tentative ou avec l'autre modèle. Seul le message d'erreur est conservé, jamais ce que l'utilisateur a saisi ; les données disparaissent après 90 jours.",
   photos_kind_tasting: "Notes de dégustation",
   photos_kind_label: "Étiquettes",
   photos_kind_ingredient: "Ingrédients",

@@ -69,12 +69,13 @@ export const logAi = (line: AiLogLine) => console.log(formatAiLog(line));
 /**
  * For the photo buttons: Gemini sometimes takes 40 s or more for a photo (seen 1 Dec 2026),
  * and the function stops at maxDuration without an answer. So each attempt gets a time
- * limit, and a slow primary model is followed by the lighter one right away.
+ * limit. Reading a label or judging a colour is simple work: the lighter, faster model goes
+ * first (Jan, 1 Dec 2026), the full model only when it is slow or overloaded.
  */
 export const PHOTO_ATTEMPT_TIMEOUT_MS = 25000;
 export const PHOTO_PLAN: { model: string; waitMs: number }[] = [
-  { model: 'gemini-3.5-flash', waitMs: 0 },
   { model: 'gemini-3.5-flash-lite', waitMs: 0 },
+  { model: 'gemini-3.5-flash', waitMs: 0 },
 ];
 
 /**
