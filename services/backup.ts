@@ -15,13 +15,76 @@ export type DataTable = typeof DATA_TABLES[number];
 export interface BackupRow { id: string; data: Record<string, unknown>; status?: string }
 export interface StockBackupRow { ingredient_type: string; ingredient_id: string; amount: number; unit: string; target: number | null }
 
+/** A photo in a backup with photos (ZIP): its row; the files are photoFileName(row) and its thumbnail */
+export interface PhotoBackupRow {
+  id: string;
+  kind: 'tasting' | 'label' | 'ingredient';
+  target_type: string;
+  target_id: string;
+  mime: 'image/webp' | 'image/jpeg';
+  width?: number | null;
+  height?: number | null;
+  lot?: string | null;
+  best_before?: string | null;
+  ai?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
 export interface BreweryBackup {
   format: 'brewbindr-brewery-backup';
   version: 2;
   exported_at: string;
   brewery: { id: string; name: string };
-  tables: Partial<Record<DataTable, BackupRow[]>> & { stock?: StockBackupRow[] };
+  /** photos: only in a backup with photos (ZIP); the restore RPC never gets them */
+  tables: Partial<Record<DataTable, BackupRow[]>> & { stock?: StockBackupRow[]; photos?: PhotoBackupRow[] };
 }
+
+/** Name of the backup's JSON inside a backup with photos */
+export const BACKUP_JSON = 'backup.json';
+
+/** Where a photo's file (or thumbnail) is in a backup with photos */
+export const photoFileName = (row: Pick<PhotoBackupRow, 'id' | 'mime'>, thumb = false): string =>
+  `photos/${row.id}${thumb ? '_thumb' : ''}${row.mime === 'image/jpeg' ? '.jpg' : '.webp'}`;
+
+/** The image type from the first bytes of a file: only WebP and JPEG are restored */
+export const imageMime = (head: Uint8Array): 'image/webp' | 'image/jpeg' | null => {
+  if (head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff) return 'image/jpeg';
+  const ascii = (from: number, to: number) => String.fromCharCode(...head.subarray(from, to));
+  if (head.length >= 12 && ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
+  return null;
+};
+
+const PHOTO_KINDS = ['tasting', 'label', 'ingredient'];
+const PHOTO_TARGETS = ['tasting_note', 'recipe', 'brew_log', 'fermentable', 'hop', 'culture', 'misc'];
+
+/** Keeps the well-formed photo rows of a backup (anything else in the file is ignored) */
+export const validPhotoRows = (rows: unknown): PhotoBackupRow[] =>
+  (Array.isArray(rows) ? rows : []).filter((r): r is PhotoBackupRow =>
+    !!r && typeof r === 'object'
+    && typeof r.id === 'string' && /^[0-9a-f-]{36}$/i.test(r.id)
+    && PHOTO_KINDS.includes(r.kind) && PHOTO_TARGETS.includes(r.target_type)
+    && typeof r.target_id === 'string' && r.target_id.length > 0 && r.target_id.length <= 100
+    && (r.mime === 'image/webp' || r.mime === 'image/jpeg'));
+
+/**
+ * The photos to add in a restore: new ids in another brewery (the same each time, so restoring
+ * twice adds nothing), the item they belong to with its new id, and only those not there yet.
+ */
+export const planPhotoRestore = async (
+  rows: PhotoBackupRow[],
+  plan: Pick<RestorePlan, 'idMap' | 'sameBrewery'>,
+  targetBreweryId: string,
+  existingIds: Set<string>,
+): Promise<{ add: { row: PhotoBackupRow; source: PhotoBackupRow }[]; present: number }> => {
+  const add: { row: PhotoBackupRow; source: PhotoBackupRow }[] = [];
+  let present = 0;
+  for (const source of rows) {
+    const id = plan.sameBrewery ? source.id : await derivedId(targetBreweryId, source.id);
+    if (existingIds.has(id)) { present++; continue; }
+    add.push({ source, row: { ...source, id, target_id: plan.idMap[source.target_id] ?? source.target_id } });
+  }
+  return { add, present };
+};
 
 export interface ExistingRow { id: string; name?: string; status?: string }
 
@@ -33,6 +96,8 @@ export interface RestorePlan {
   /** Rows left out because the brewery's item with that id is public now */
   skippedPublic: number;
   sameBrewery: boolean;
+  /** Old id → id in this brewery, for everything in the backup (photos follow their item) */
+  idMap: Record<string, string>;
 }
 
 export const isBreweryBackup = (x: unknown): x is BreweryBackup =>
@@ -123,5 +188,5 @@ export const planBreweryRestore = async (
     .filter(s => restored.has(s.ingredient_id));
   if (tables.stock.length) counts.stock = { added: tables.stock.length, updated: 0 };
 
-  return { tables, counts, skippedPublic, sameBrewery };
+  return { tables, counts, skippedPublic, sameBrewery, idMap: Object.fromEntries(idMap) };
 };
