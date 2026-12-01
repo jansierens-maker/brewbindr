@@ -70,10 +70,10 @@
       "maxDuration": 180
     },
     "api/estimate-colour.ts": {
-      "maxDuration": 60
+      "maxDuration": 90
     },
     "api/read-lot.ts": {
-      "maxDuration": 60
+      "maxDuration": 90
     }
   }
 }

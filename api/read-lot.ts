@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { authorizeAi } from './_lib/aiQuota.js';
-import { logAi, usageOf, withThinking } from './_lib/gemini.js';
+import { logAi, PHOTO_ATTEMPT_TIMEOUT_MS, PHOTO_PLAN, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
 import { CONFIDENCE } from './_lib/photoColour.js';
 import { DATE_KINDS, lotPrompt, parseLotReading, validateLotRequest } from './_lib/lotLabel.js';
@@ -32,7 +32,9 @@ export default async function handler(req: any, res: any) {
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     const geminiStart = Date.now();
     const result = await callWithRetry(async (model) => {
-      const response = await withThinking('read-lot', CONFIG, config => ai.models.generateContent({
+      const response = await withTimeout(PHOTO_ATTEMPT_TIMEOUT_MS, signal => withThinking('read-lot',
+        { ...CONFIG, abortSignal: signal, httpOptions: { timeout: PHOTO_ATTEMPT_TIMEOUT_MS } },
+        config => ai.models.generateContent({
         model,
         contents: [{
           role: 'user',
@@ -42,9 +44,9 @@ export default async function handler(req: any, res: any) {
           ],
         }],
         config,
-      }));
+      })));
       return { text: response.text, usage: usageOf(response) };
-    });
+    }, undefined, undefined, PHOTO_PLAN);
     logAi({
       endpoint: 'read-lot', ok: !!result.answer, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started,
       attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`), usage: result.answer?.usage,

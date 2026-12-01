@@ -157,10 +157,11 @@ export const callWithRetry = async (
   call: (model: string) => Promise<GeminiAnswer>,
   sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
   now: () => number = Date.now,
+  plan: { model: string; waitMs: number }[] = PLAN,
 ): Promise<{ answer?: GeminiAnswer; model?: string; attempts: Attempt[]; error?: string }> => {
   const attempts: Attempt[] = [];
   let lastError = '';
-  for (const step of PLAN) {
+  for (const step of plan) {
     if (attempts.length && step.waitMs) await sleep(step.waitMs);
     const start = now();
     try {
