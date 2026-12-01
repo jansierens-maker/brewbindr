@@ -1319,7 +1319,7 @@ const nl: Translations = {
   lot_short_use_by: "TGT",
   lot_bb_passed: "THT {date} verstreken, nog goed?",
   lot_ub_passed: "TGT {date} verstreken: niet meer gebruiken",
-  stock_lots_hint: "Een partij is wat je samen kocht: zelfde lot en datum. Vul het aantal in om te zien welke partij vervalt. Vanaf {n} dagen voor de datum staat het ingrediënt onder Vervalt binnenkort; na een TGT-datum gebruik je het niet meer.",
+  stock_lots_hint: "Een partij is wat je samen kocht: zelfde lot en datum. De aantallen van de partijen tellen mee in het totaal van de voorraad. Vanaf {n} dagen voor de datum staat het ingrediënt onder Vervalt binnenkort; na een TGT-datum gebruik je het niet meer.",
   stock_lot_limit: "Maximaal 20 partijen per ingrediënt.",
   stock_lots_failed: "De partijen konden niet bewaard worden.",
   backup_cat_lots: "Partijen",
@@ -1329,6 +1329,11 @@ const nl: Translations = {
   lot_read_kind_unknown: "THT of TGT: niet duidelijk, controleer de soort.",
   lot_read_nothing: "Geen lotnummer of datum gevonden op deze foto.",
   lot_read_failed: "De foto kon niet gelezen worden. Probeer later opnieuw.",
+  stock_loose: "Zonder partij",
+  stock_total_with_lots: "Totaal in voorraad: {total} (waarvan {lots} in partijen)",
+  stock_receive_as_lot: "Als nieuwe partij",
+  stock_receive_as_lot_hint: "Voegt hieronder een partij met deze hoeveelheid toe; vul lot en datum in en bewaar.",
+  stock_received_as_lot: "De levering staat hieronder als nieuwe partij. Vul lot en datum in (of lees ze van een foto) en bewaar.",
 };
 
 export default nl;
