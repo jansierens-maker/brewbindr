@@ -53,6 +53,7 @@ import { supabaseService, onReadHealth } from './services/supabaseService';
 import { breweryService } from './services/breweryService';
 import { supabase } from './services/supabaseClient';
 import type { PhotoChanges } from './components/PhotoField';
+import { useItemPhotos } from './services/useItemPhotos';
 import { UserProvider, useUser } from './services/userContext';
 
 type ImportStatus = 'idle' | 'fetching' | 'parsing' | 'resolving';
@@ -223,7 +224,7 @@ const AppContent: React.FC = () => {
   useEffect(() => onReadHealth(setFailedTables), []);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
 
-  const [printData, setPrintData] = useState<{ recipe?: Recipe, log?: BrewLogEntry, tastingNote?: TastingNote, batchNumber?: number } | null>(null);
+  const [printData, setPrintData] = useState<{ recipe?: Recipe, log?: BrewLogEntry, tastingNote?: TastingNote, batchNumber?: number, labelUrl?: string } | null>(null);
 
   // Names already in the public library, to flag duplicate submissions for admins
   const publicKeys = useMemo(() => approvedKeys(recipes, library), [recipes, library]);
@@ -597,6 +598,11 @@ const AppContent: React.FC = () => {
   // Bumped after photos change, so lists showing photos read them again
   const [photosVersion, setPhotosVersion] = useState(0);
   const photosEnabled = !!user?.id && !!profile?.brewery_id;
+  // Labels of the own recipes, shown in the recipe list
+  const ownRecipeIds = useMemo(
+    () => (libraryView === 'personal' ? processedRecipes.map(p => p.recipe.id).filter((id): id is string => !!id && !id.startsWith('example')) : []),
+    [processedRecipes, libraryView]);
+  const recipeLabels = useItemPhotos('recipe', ownRecipeIds, photosEnabled && view === 'recipes', photosVersion);
   /** Removes files of deleted photos from storage (the database queues them) */
   const emptyPhotoTrash = useCallback(() => {
     if (!user?.id) return;
@@ -1076,15 +1082,23 @@ const AppContent: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
-  const handlePrintRecipe = (recipe: Recipe) => {
-    setPrintData({ recipe });
+  /** The label to print with a recipe or brew (none without photos) */
+  const labelForPrint = async (recipe: Recipe, log?: BrewLogEntry) => {
+    if (!photosEnabled || !recipe.id || recipe.brewery_id !== profile?.brewery_id) return undefined;
+    const { printableLabel } = await import('./services/photoService');
+    return printableLabel(recipe.id, log?.id);
   };
 
-  const handlePrintBrewReport = (log: BrewLogEntry) => {
+  const handlePrintRecipe = async (recipe: Recipe) => {
+    setPrintData({ recipe, labelUrl: await labelForPrint(recipe) });
+  };
+
+  const handlePrintBrewReport = async (log: BrewLogEntry) => {
     const recipe = recipes.find(r => r.id === log.recipeId);
     const tastingNote = tastingNotes.find(n => n.brewLogId === log.id);
     if (recipe) {
-      setPrintData({ recipe, log, tastingNote, batchNumber: batchNumbers(brewLogs).get(log.id) });
+      const labelUrl = await labelForPrint(recipe, log);
+      setPrintData({ recipe, log, tastingNote, batchNumber: batchNumbers(brewLogs).get(log.id), labelUrl });
     }
   };
 
@@ -1695,7 +1709,7 @@ const AppContent: React.FC = () => {
             <div className="p-4 md:p-8">
               <div className="max-w-4xl mx-auto bg-white shadow-2xl ring-1 ring-stone-200 print:shadow-none print:ring-0">
                 <Suspense fallback={<ScreenLoading />}>
-                  <PrintView library={library} recipe={printData.recipe} log={printData.log} tastingNote={printData.tastingNote} batchNumber={printData.batchNumber} equipment={printData.recipe ? resolveEquipment(printData.recipe, deduplicatedLibrary, printData.log?.equipmentId) : undefined} />
+                  <PrintView library={library} recipe={printData.recipe} log={printData.log} tastingNote={printData.tastingNote} batchNumber={printData.batchNumber} labelUrl={printData.labelUrl} equipment={printData.recipe ? resolveEquipment(printData.recipe, deduplicatedLibrary, printData.log?.equipmentId) : undefined} />
                 </Suspense>
               </div>
             </div>
@@ -1960,7 +1974,13 @@ const AppContent: React.FC = () => {
                               <button onClick={() => handlePrintRecipe(r)} title={t('print_recipe')} className="text-stone-300 hover:text-stone-900 transition-colors"> <i className="fas fa-print text-lg"></i> </button>
                               <button onClick={() => handleExportRecipeBeerXml(r)} title={t('export_beerxml')} aria-label={t('export_beerxml')} className="text-stone-300 hover:text-amber-600 transition-colors"> <i className="fas fa-file-export text-lg" aria-hidden="true"></i> </button>
                             </div>
-                            <h3 className="text-xl font-bold mb-1 pr-16 truncate group-hover:text-amber-800 transition-colors">{r.name}</h3>
+                            <div className="flex items-center gap-3 mb-1 pr-16 min-w-0">
+                              {r.id && recipeLabels.photos[r.id]?.[0] && recipeLabels.urls[recipeLabels.photos[r.id][0].id] && (
+                                <img src={recipeLabels.urls[recipeLabels.photos[r.id][0].id]} alt={t('label_title')} loading="lazy"
+                                  className="w-12 h-12 shrink-0 rounded-lg object-cover border border-[var(--color-border)]" />
+                              )}
+                              <h3 className="text-xl font-bold truncate group-hover:text-amber-800 transition-colors">{r.name}</h3>
+                            </div>
 
                             <div className="flex flex-wrap items-center gap-2 mb-2">
                               {libraryView === 'personal' && <StageBadge stage={stageOf(r)} version={r.version} />}
@@ -2145,6 +2165,7 @@ const AppContent: React.FC = () => {
                   storedRecipe={selectedRecipe?.id ? recipes.find(r => r.id === selectedRecipe.id) : undefined}
                   onChangeStage={handleChangeStage}
                   nameOf={id => memberName(tasters.find(m => m.id === id)) || ''}
+                  onLabelChanged={() => setPhotosVersion(v => v + 1)}
                   library={deduplicatedLibrary}
                 />
               )}

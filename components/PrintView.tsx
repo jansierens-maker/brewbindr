@@ -18,6 +18,8 @@ interface PrintViewProps {
   equipment?: LibraryIngredient;
   /** Which batch of this recipe the brew is (1, 2, …) */
   batchNumber?: number;
+  /** The label of the brew or recipe, already loaded */
+  labelUrl?: string;
 }
 
 const SALT_KEYS = {
@@ -33,7 +35,7 @@ const WARNING_KEYS = {
   boil_over_capacity: 'water_warn_boil_over_capacity',
 } as const satisfies Record<WaterWarning, string>;
 
-const PrintView: React.FC<PrintViewProps> = ({ recipe: baseRecipe, log, tastingNote, equipment, batchNumber, library = [] }) => {
+const PrintView: React.FC<PrintViewProps> = ({ recipe: baseRecipe, log, tastingNote, equipment, batchNumber, labelUrl, library = [] }) => {
   const { t, lang } = useTranslation();
   const { preferences } = useUser();
 
@@ -70,9 +72,12 @@ const PrintView: React.FC<PrintViewProps> = ({ recipe: baseRecipe, log, tastingN
             {log ? t('print_report') : t('print_recipe')} • {recipe.author || 'brewbindr'}
           </p>
         </div>
-        <div className="text-right">
-          <p className="text-[10px] font-black uppercase text-stone-400 tracking-tighter">{t('date_label')}</p>
-          <p className="font-bold text-lg">{log?.brewDate || new Date().toLocaleDateString()}</p>
+        <div className="flex items-end gap-4">
+          <div className="text-right">
+            <p className="text-[10px] font-black uppercase text-stone-400 tracking-tighter">{t('date_label')}</p>
+            <p className="font-bold text-lg">{log?.brewDate || new Date().toLocaleDateString()}</p>
+          </div>
+          {labelUrl && <img src={labelUrl} alt={t('label_title')} className="h-28 w-auto max-w-[10rem] object-contain rounded border border-stone-200" />}
         </div>
       </div>
 

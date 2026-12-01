@@ -1282,6 +1282,15 @@ const fr: Translations = {
   photos_kind_label: "Étiquettes",
   photos_kind_ingredient: "Ingrédients",
   photo_limit_label: "Limite de photos",
+  label_title: "Étiquette",
+  label_own_brew: "Étiquette propre à ce brassin",
+  label_from_recipe: "Étiquette de la recette",
+  label_none_recipe: "Pas encore d'étiquette. Ajoutez une photo ou un dessin de l'étiquette ; elle apparaît dans la liste des recettes et à l'impression.",
+  label_none_brew: "Pas d'étiquette. Ajoutez-en une pour ce brassin, ou donnez une étiquette à la recette.",
+  label_replace: "Remplacer",
+  label_use_recipe: "Utiliser l'étiquette de la recette",
+  label_remove_confirm: "Supprimer cette étiquette ?",
+  photo_saving: "Enregistrement…",
 };
 
 export default fr;

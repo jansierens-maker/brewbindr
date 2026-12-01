@@ -7,6 +7,7 @@ import { Recipe, BrewLogEntry, LibraryIngredient } from '../types';
 import { calculateABV, calculatePrimingSugar, calculateRecipeStats, formatBrewNumber, kegPressure, resolveEquipment, ownInstallations, initialBrewWaterChem, efficiencyMismatch, adaptToEfficiency } from '../services/calculations';
 import { useTranslation } from '../App';
 import { useUser } from '../services/userContext';
+import LabelCard from './LabelCard';
 import { canManageBrews } from '../services/permissions';
 import { scaleRecipe, scaleWaterChem, suggestScale } from '../services/scaling';
 import ScaleSuggestionBanner from './ScaleSuggestionBanner';
@@ -34,7 +35,7 @@ interface BrewLogProps {
 
 const BrewLog: React.FC<BrewLogProps> = ({ recipe: baseRecipe, initialLog, onUpdate, onSaveAndExit, initialEquipmentId, library = [], batchNumberFor }) => {
   const { t, lang } = useTranslation();
-  const { preferences, breweryRole, isAdmin } = useUser();
+  const { preferences, breweryRole, isAdmin, user, profile } = useUser();
 
   const canEdit = canManageBrews({ breweryRole, isAdmin });
   const [activeTab, setActiveTab] = useState<'brew' | 'ferment' | 'lager' | 'bottle'>('brew');
@@ -652,6 +653,10 @@ const BrewLog: React.FC<BrewLogProps> = ({ recipe: baseRecipe, initialLog, onUpd
               <button onClick={() => handleStatusChange('bottled')} disabled={!entry.measurements.actual_fg} className="w-full py-5 bg-green-600 text-white rounded-2xl font-black text-lg shadow-xl disabled:opacity-50">
                 {entry.measurements.actual_fg ? t('finish_bottling') : t('fill_fg_first')}
               </button>
+            )}
+            {/* The label: saved at once, so only for a brew that is already stored */}
+            {initialLog && user?.id && profile?.brewery_id && (!initialLog.brewery_id || initialLog.brewery_id === profile.brewery_id) && (
+              <LabelCard breweryId={profile.brewery_id} targetType="brew_log" targetId={initialLog.id} recipeId={baseRecipe.id} canEdit={canEdit} />
             )}
           </div>
         )}

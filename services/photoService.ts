@@ -264,3 +264,23 @@ export const applyPhotoChanges = async (
   }
   return failed;
 };
+
+/**
+ * URL of the label to print: the brew's own label, else the recipe's. Waits until the
+ * picture is loaded, so it is on the page when the print dialog opens. Undefined when none.
+ */
+export const printableLabel = async (recipeId?: string, brewId?: string): Promise<string | undefined> => {
+  try {
+    const own = brewId ? await photoService.list('brew_log', [brewId]) : [];
+    const label = own[0] ?? (recipeId ? (await photoService.list('recipe', [recipeId]))[0] : undefined);
+    if (!label) return undefined;
+    const url = (await photoService.urls([label], false))[label.id];
+    if (!url) return undefined;
+    const img = new Image();
+    img.src = url;
+    await Promise.race([img.decode(), new Promise(resolve => setTimeout(resolve, 4000))]);
+    return url;
+  } catch {
+    return undefined;
+  }
+};

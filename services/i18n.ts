@@ -1286,6 +1286,15 @@ export const en = {
   photos_kind_label: "Labels",
   photos_kind_ingredient: "Ingredients",
   photo_limit_label: "Photo limit",
+  label_title: "Label",
+  label_own_brew: "Own label for this brew",
+  label_from_recipe: "Label of the recipe",
+  label_none_recipe: "No label yet. Add a photo or design of the label; it shows in the recipe list and in the printout.",
+  label_none_brew: "No label. Add one for this brew, or give the recipe a label.",
+  label_replace: "Replace",
+  label_use_recipe: "Use the recipe's label",
+  label_remove_confirm: "Remove this label?",
+  photo_saving: "Saving…",
 };
 
 export type TranslationKey = keyof typeof en;
