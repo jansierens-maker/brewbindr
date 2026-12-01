@@ -1323,6 +1323,12 @@ const nl: Translations = {
   stock_lot_limit: "Maximaal 20 partijen per ingrediënt.",
   stock_lots_failed: "De partijen konden niet bewaard worden.",
   backup_cat_lots: "Partijen",
+  lot_read: "Lot en datum lezen",
+  lot_reading: "Bezig met lezen…",
+  lot_read_done: "Ingevuld uit de foto; controleer het",
+  lot_read_kind_unknown: "THT of TGT: niet duidelijk, controleer de soort.",
+  lot_read_nothing: "Geen lotnummer of datum gevonden op deze foto.",
+  lot_read_failed: "De foto kon niet gelezen worden. Probeer later opnieuw.",
 };
 
 export default nl;

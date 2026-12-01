@@ -1323,6 +1323,12 @@ const fr: Translations = {
   stock_lot_limit: "20 lots au maximum par ingrédient.",
   stock_lots_failed: "Les lots n'ont pas pu être enregistrés.",
   backup_cat_lots: "Lots",
+  lot_read: "Lire lot et date",
+  lot_reading: "Lecture…",
+  lot_read_done: "Rempli depuis la photo ; vérifiez",
+  lot_read_kind_unknown: "DDM ou DLC : pas clair, vérifiez le type.",
+  lot_read_nothing: "Aucun numéro de lot ni date trouvé sur cette photo.",
+  lot_read_failed: "La photo n'a pas pu être lue. Réessayez plus tard.",
 };
 
 export default fr;
