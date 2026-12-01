@@ -579,7 +579,7 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
               ) : null}
 
               {photosEnabled && breweryId && (
-                <StockLotsEditor drafts={lotDrafts} onChange={setLotDrafts} warnDays={warnDays}
+                <StockLotsEditor drafts={lotDrafts} onChange={setLotDrafts} warnDays={warnDays} ingredientName={editingIngredient.name}
                   unitLabel={(editUnit || getUnitOptions(editingIngredient.type)[0]) === 'zakje' ? t('unit_sachets') : (editUnit || getUnitOptions(editingIngredient.type)[0])} />
               )}
 

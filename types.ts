@@ -421,6 +421,15 @@ export interface StockLot {
   created_at?: string;
 }
 
+/** What Gemini read on a photo of a package (see api/read-lot.ts) */
+export interface LotReading {
+  lot: string | null;
+  /** YYYY-MM-DD */
+  date: string | null;
+  date_kind: LotDateKind | null;
+  confidence: 'low' | 'medium' | 'high';
+}
+
 /** Gemini's estimate from a photo of the glass (see api/estimate-colour.ts) */
 export interface PhotoColourEstimate {
   ebc: number;

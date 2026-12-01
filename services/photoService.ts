@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient';
-import { Photo, PhotoColourEstimate, PhotoKind, PhotoTargetType } from '../types';
+import { LotReading, Photo, PhotoColourEstimate, PhotoKind, PhotoTargetType } from '../types';
 import {
   fitWithin, MAX_ORIGINAL_BYTES, PhotoChangeSet, PhotoDetails, PHOTO_MAX_BYTES, PHOTO_MAX_SIDE, photoErrorKey, photoPath, THUMB_MAX_BYTES, THUMB_MAX_SIDE,
 } from './photos';
@@ -276,6 +276,26 @@ export const photoService = {
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw Object.assign(new Error(body.error || 'Colour estimate failed'), { code: body.code });
     return body as PhotoColourEstimate;
+  },
+
+  /** Asks Gemini for the lot number and date on a package; throws with code AI_DAILY_LIMIT or NO_LOT */
+  async readLot(blob: Blob, ingredient?: string): Promise<LotReading> {
+    const client = supabase;
+    const { data } = (await client?.auth.getSession()) ?? { data: { session: null } };
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (data?.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+    const response = await fetch('/api/read-lot', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        image: await this.toBase64(blob),
+        mime: blob.type === 'image/jpeg' ? 'image/jpeg' : 'image/webp',
+        ...(ingredient ? { ingredient: ingredient.slice(0, 100) } : {}),
+      }),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(body.error || 'Reading the lot failed'), { code: body.code });
+    return body as LotReading;
   },
 };
 
