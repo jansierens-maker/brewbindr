@@ -1319,7 +1319,7 @@ const fr: Translations = {
   lot_short_use_by: "DLC",
   lot_bb_passed: "DDM {date} dépassée, encore bon ?",
   lot_ub_passed: "DLC {date} dépassée : ne plus utiliser",
-  stock_lots_hint: "Un lot, c'est ce que vous avez acheté ensemble : même numéro de lot et même date. Indiquez la quantité pour voir quel lot arrive à échéance. À partir de {n} jours avant la date, l'ingrédient apparaît sous Expire bientôt ; après une DLC, ne l'utilisez plus.",
+  stock_lots_hint: "Un lot, c'est ce que vous avez acheté ensemble : même numéro de lot et même date. Les quantités des lots comptent dans le total du stock. À partir de {n} jours avant la date, l'ingrédient apparaît sous Expire bientôt ; après une DLC, ne l'utilisez plus.",
   stock_lot_limit: "20 lots au maximum par ingrédient.",
   stock_lots_failed: "Les lots n'ont pas pu être enregistrés.",
   backup_cat_lots: "Lots",
@@ -1329,6 +1329,11 @@ const fr: Translations = {
   lot_read_kind_unknown: "DDM ou DLC : pas clair, vérifiez le type.",
   lot_read_nothing: "Aucun numéro de lot ni date trouvé sur cette photo.",
   lot_read_failed: "La photo n'a pas pu être lue. Réessayez plus tard.",
+  stock_loose: "Hors lot",
+  stock_total_with_lots: "Total en stock : {total} (dont {lots} en lots)",
+  stock_receive_as_lot: "Comme nouveau lot",
+  stock_receive_as_lot_hint: "Ajoute ci-dessous un lot de cette quantité ; remplissez le lot et la date, puis enregistrez.",
+  stock_received_as_lot: "La livraison est un nouveau lot ci-dessous. Remplissez le lot et la date (ou lisez-les sur une photo) et enregistrez.",
 };
 
 export default fr;

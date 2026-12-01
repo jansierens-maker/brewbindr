@@ -10,11 +10,11 @@ import { TranslationKey } from '../services/i18n';
 import { applyPhotoChanges, photoService } from '../services/photoService';
 import { breweryService } from '../services/breweryService';
 import { todayIso } from '../services/photos';
-import { diffLots, lotDraft, LotWarning, lotWarnings } from '../services/stockLots';
+import { diffLots, draftQuantity, looseAmount, lotDraft, LotWarning, lotWarnings, LOTS_PER_INGREDIENT, stockTotal } from '../services/stockLots';
 import { stockLotService } from '../services/stockLotService';
 import { formatDate } from '../services/tasting';
 import { photoChanges } from './PhotoField';
-import StockLotsEditor, { LotEditDraft } from './StockLotsEditor';
+import StockLotsEditor, { LotEditDraft, newLotDraft } from './StockLotsEditor';
 import { GlassIndicator, MiniGlassBar } from './GlassIndicator';
 import StockBox from './StockBox';
 import { formatStockAmount, formatBrewNumber } from '../services/calculations';
@@ -53,6 +53,11 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
   const [photoError, setPhotoError] = useState('');
   const [saving, setSaving] = useState(false);
   const [lotsLoaded, setLotsLoaded] = useState(false);
+  /** The amount field: the whole stock, or with batches the part that is in no batch */
+  const [amountInput, setAmountInput] = useState('');
+  const [receiveAsLot, setReceiveAsLot] = useState(false);
+  /** A delivery was turned into a new batch; it is stored with Save */
+  const [receivedIntoLot, setReceivedIntoLot] = useState(false);
   useEffect(() => {
     if (!photosEnabled || !breweryId) return;
     let live = true;
@@ -84,6 +89,9 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     setEditingIngredient(ing);
     setEditUnit(ing.stock?.unit || getUnitOptions(ing.type)[0]);
     const stored = lotsOf(ing);
+    setAmountInput(String(stored.length ? looseAmount(ing.stock?.amount, stored.map(l => l.quantity)) : ing.stock?.amount || 0));
+    setReceiveAsLot(false);
+    setReceivedIntoLot(false);
     setLotDrafts(stored.map(l => ({ ...lotDraft(l), photos: photosOfLot(l.id).map(p => ({ key: p.id, photo: p })) })));
     const photos = stored.flatMap(l => photosOfLot(l.id));
     if (photos.length) {
@@ -245,11 +253,20 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
     }
   };
 
+  const lotsEnabled = photosEnabled && !!breweryId;
+  const withLots = lotsEnabled && lotDrafts.length > 0;
+  const editUnitValue = editingIngredient ? editUnit || getUnitOptions(editingIngredient.type)[0] : '';
+  const editUnitLabel = editUnitValue === 'zakje' ? t('unit_sachets') : editUnitValue;
+  const lotsHeld = lotDrafts.map(d => draftQuantity(d.quantity));
+  const formTotal = stockTotal(parseFloat(amountInput.replace(',', '.')) || 0, lotsHeld);
+
   const handleSaveStock = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!editingIngredient || saving) return;
     const formData = new FormData(e.currentTarget);
-    const amount = parseFloat(formData.get('amount') as string) || 0;
+    const typed = parseFloat(((formData.get('amount') as string) || '').replace(',', '.')) || 0;
+    // With batches, the total is what is in no batch plus what the batches hold
+    const amount = withLots ? stockTotal(typed, lotsHeld) : typed;
     const unit = formData.get('unit') as string;
     const target = parseFloat(formData.get('target') as string) || undefined;
     const ordered = parseFloat(formData.get('ordered') as string) || undefined;
@@ -506,13 +523,16 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor="amount" className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest mb-1.5">{t('stock_amount')}</label>
+                  <label htmlFor="amount" className="block text-[10px] font-black text-[var(--color-text-xmuted)] uppercase tracking-widest mb-1.5">{t(withLots ? 'stock_loose' : 'stock_amount')}</label>
                   <input
                     id="amount"
                     name="amount"
                     type="number"
                     step="any"
-                    defaultValue={editingIngredient.stock?.amount || 0}
+                    min="0"
+                    maxLength={10}
+                    value={amountInput}
+                    onChange={e => setAmountInput(e.target.value)}
                     autoFocus
                     className="w-full bg-[var(--color-bg-subtle)] border border-[var(--color-border)] rounded-[var(--radius-sm)] px-4 py-3 text-sm font-bold outline-none focus:border-[var(--color-accent)] transition-colors text-[var(--color-text)]"
                   />
@@ -532,6 +552,14 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                   </select>
                 </div>
               </div>
+
+              {withLots && (
+                <p className="-mt-2 text-xs font-bold text-[var(--color-text-muted)]" data-testid="stock-total">
+                  {t('stock_total_with_lots')
+                    .replace('{total}', `${formatStockAmount(formTotal, editUnitValue, lang)} ${unitText(formTotal, editUnitValue)}`)
+                    .replace('{lots}', `${formatStockAmount(stockTotal(0, lotsHeld), editUnitValue, lang)} ${unitText(stockTotal(0, lotsHeld), editUnitValue)}`)}
+                </p>
+              )}
 
               {(editUnit || getUnitOptions(editingIngredient.type)[0]) === 'zakje' && (
                 <div>
@@ -576,7 +604,10 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                 <p className="col-span-2 text-[10px] text-[var(--color-text-xmuted)] -mt-2">{t('stock_ordered_hint')}</p>
               </fieldset>
 
-              {editingIngredient.stock?.ordered ? (
+              {receivedIntoLot && (
+                <p className="p-3 rounded-[var(--radius-sm)] bg-sky-50 border border-sky-200 text-[11px] font-bold text-sky-800" role="status">{t('stock_received_as_lot')}</p>
+              )}
+              {editingIngredient.stock?.ordered && !receivedIntoLot ? (
                 <div className="p-3 rounded-[var(--radius-sm)] bg-sky-50 border border-sky-200 space-y-2">
                   <label htmlFor="received" className="block text-[10px] font-black text-sky-800 uppercase tracking-widest">{t('stock_received')}</label>
                   <div className="flex gap-2">
@@ -588,6 +619,15 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                         const qty = parseFloat(field?.value ?? '');
                         if (!(qty > 0) || !editingIngredient || saving) return;
                         const ing = editingIngredient;
+                        if (receiveAsLot && lotsEnabled && lotDrafts.length < LOTS_PER_INGREDIENT) {
+                          // A new batch with the delivered quantity; what is left stays on order. Stored with Save.
+                          const ordered = e.currentTarget.form?.elements.namedItem('ordered') as HTMLInputElement | null;
+                          const left = Math.round(((ing.stock?.ordered ?? 0) - qty) * 1000) / 1000;
+                          if (ordered) ordered.value = left > 0 ? String(left) : '';
+                          setLotDrafts(ds => [...ds, { ...newLotDraft(), quantity: String(qty) }]);
+                          setReceivedIntoLot(true);
+                          return;
+                        }
                         onUpdate(receive(ing, qty));
                         setPhotoError('');
                         setSaving(true);
@@ -597,13 +637,19 @@ export const VoorraadView: React.FC<VoorraadViewProps> = ({ ingredients, onUpdat
                       {t('stock_receive')}
                     </button>
                   </div>
-                  <p className="text-[10px] text-sky-800">{t('stock_received_hint')}</p>
+                  {lotsEnabled && lotDrafts.length < LOTS_PER_INGREDIENT && (
+                    <label htmlFor="receive_as_lot" className="flex items-center gap-2 text-xs font-bold text-sky-900">
+                      <input id="receive_as_lot" name="receive_as_lot" type="checkbox" checked={receiveAsLot} onChange={e => setReceiveAsLot(e.target.checked)} />
+                      {t('stock_receive_as_lot')}
+                    </label>
+                  )}
+                  <p className="text-[10px] text-sky-800">{t(receiveAsLot && lotsEnabled ? 'stock_receive_as_lot_hint' : 'stock_received_hint')}</p>
                 </div>
               ) : null}
 
-              {photosEnabled && breweryId && (
+              {lotsEnabled && (
                 <StockLotsEditor drafts={lotDrafts} onChange={setLotDrafts} warnDays={warnDays} ingredientName={editingIngredient.name}
-                  unitLabel={(editUnit || getUnitOptions(editingIngredient.type)[0]) === 'zakje' ? t('unit_sachets') : (editUnit || getUnitOptions(editingIngredient.type)[0])} />
+                  unitLabel={editUnitLabel} />
               )}
 
               <div className="flex gap-3 pt-4">

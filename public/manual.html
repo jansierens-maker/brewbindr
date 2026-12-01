@@ -700,7 +700,7 @@ details .details-body { padding: 0 16px 14px; font-size: 13.5px; }
         <h3>AI tasting analysis</h3>
         <div class="steps">
           <div class="step"><div><b>Write your comments</b> — be specific: "banana esters dominate, bitterness lower than expected, slightly thin body".</div></div>
-          <div class="step"><div><b>Click Analyze</b> <i class="fas fa-brain" style="font-size:11px"></i>. The AI compares your description with the recipe.</div></div>
+          <div class="step"><div><b>Click Analyze</b> <i class="fas fa-brain" style="font-size:11px"></i>. The AI compares your description with the recipe; the feedback appears while it is being written.</div></div>
           <div class="step"><div><b>Read the feedback:</b> likely causes and suggestions for the next brew. It is saved with the note; open it later with <b>Show AI analysis</b>.</div></div>
         </div>
 <div class="callout note"><i class="fas fa-circle-info"></i><div>The analysis needs written comments, and counts towards your daily AI limit.</div></div>
@@ -732,6 +732,7 @@ details .details-body { padding: 0 16px 14px; font-size: 13.5px; }
           <li><strong>Switch layout</strong> between cards (with glasses) and a compact table.</li>
           <li><strong>Update amounts</strong> directly when you buy or use ingredients. Amounts are rounded: kg to the gram, g to whole grams. Only brewery admins and brewmasters change the stock; brewers can view it; tasters do not see it.</li>
           <li><strong>Batches</strong> — in an ingredient's stock form, add a <b>batch</b> for what you bought together: <b>lot number</b>, <b>quantity</b>, the date on the package as <b>Best before</b> or <b>Use by</b>, and up to 2 photos of the package. The ingredient then shows the batch that comes first (e.g. "2 sachets · Use by 20 Dec 2026"); from 30 days before (set by the brewery admin under <b>Settings → Brewery → Best-before warning</b>) it also appears in a group <b>Expiring soon</b> at the top. A passed best-before date shows in orange (often still usable), a passed use-by date in red (do not use). Batches with quantity 0, or ingredients with nothing in stock, give no warning. Brewers see the batches, tasters do not.</li>
+          <li><strong>Batches and the stock total</strong> — batches are optional. Once an ingredient has batches, the stock field is called <b>Not in a batch</b> and the total is that plus the quantities of the batches, so adding or removing a batch changes the total. To move stock you already had into a batch, lower <b>Not in a batch</b> by the same amount. When an order arrives, tick <b>As a new batch</b> before <b>Receive</b> to add the delivery as a batch; fill in its lot and date and save.</li>
           <li><strong>Read lot and date</strong> — under a package photo, <b>Read lot and date</b> lets AI read the lot number and the date (best before or use by) and fills them in. Check what it filled in before saving; when it cannot tell best before from use by, choose the type yourself. It counts toward your daily AI limit.</li>
         </ul>
       </div>
@@ -1367,7 +1368,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <h3>Proefanalyse met AI</h3>
         <div class="steps">
           <div class="step"><div><b>Schrijf je commentaar</b> — wees concreet: "banaanesters overheersen, minder bitter dan verwacht, wat dun".</div></div>
-          <div class="step"><div><b>Klik op Analyseren</b> <i class="fas fa-brain" style="font-size:11px"></i>. De AI vergelijkt je beschrijving met het recept.</div></div>
+          <div class="step"><div><b>Klik op Analyseren</b> <i class="fas fa-brain" style="font-size:11px"></i>. De AI vergelijkt je beschrijving met het recept; de feedback verschijnt terwijl ze geschreven wordt.</div></div>
           <div class="step"><div><b>Lees de feedback:</b> waarschijnlijke oorzaken en tips voor het volgende brouwsel. Ze wordt bij de notitie bewaard; open ze later met <b>AI-analyse tonen</b>.</div></div>
         </div>
 <div class="callout note"><i class="fas fa-circle-info"></i><div>De analyse heeft geschreven commentaar nodig en telt mee voor je daglimiet aan AI-aanvragen.</div></div>
@@ -1400,6 +1401,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
           <li><b>Besteld</b> is tijdelijk: noteer de hoeveelheid en de datum. Met <b>Ontvangen</b> gaat een levering naar je voorraad; levert de leverancier minder, dan blijft de rest als bestelling staan (deellevering).</li>
           <li>De <b>Boodschappenlijst</b> toont alles onder de gewenste voorraad, plus wat de recepten die je aanvinkt nog nodig hebben (voorraad en open bestellingen tellen mee). Kopieer of download de lijst, of noteer ze in één keer <b>als besteld</b>. Ingrediënten die een recept gebruikt maar die niet in je bibliotheek staan, krijgen het label <i>niet in je bibliotheek</i>.</li>
           <li><b>Partijen</b>: in het voorraadformulier van een ingrediënt voeg je per aankoop een <b>partij</b> toe: <b>lotnummer</b>, <b>aantal</b>, de datum op de verpakking als <b>THT</b> (ten minste houdbaar tot) of <b>TGT</b> (te gebruiken tot), en tot 2 foto's van de verpakking. Het ingrediënt toont dan de partij die eerst vervalt (bv. "2 zakjes · TGT 20 dec 2026"); vanaf 30 dagen vooraf (in te stellen door de beheerder onder <b>Instellingen → Brouwerij → Waarschuwing houdbaarheid</b>) staat het ook in de groep <b>Vervalt binnenkort</b> bovenaan. Een verstreken THT staat in oranje (vaak nog bruikbaar), een verstreken TGT in rood (niet meer gebruiken). Partijen met aantal 0, of ingrediënten zonder voorraad, geven geen waarschuwing. Brouwers zien de partijen, proevers niet.</li>
+          <li><b>Partijen en het totaal</b>: partijen zijn niet verplicht. Heeft een ingrediënt partijen, dan heet het voorraadveld <b>Zonder partij</b> en is het totaal dat plus de aantallen van de partijen; een partij toevoegen of verwijderen past het totaal dus aan. Wil je voorraad die je al had in een partij zetten, verlaag dan <b>Zonder partij</b> met hetzelfde aantal. Komt een bestelling binnen, vink dan <b>Als nieuwe partij</b> aan voor je op <b>Ontvangen</b> klikt: de levering wordt een partij; vul lot en datum in en bewaar.</li>
           <li><b>Lot en datum lezen</b>: onder een foto van de verpakking laat <b>Lot en datum lezen</b> AI het lotnummer en de datum (THT of TGT) lezen en invullen. Controleer wat ingevuld is voor je bewaart; is THT of TGT niet duidelijk, kies de soort dan zelf. Het telt mee voor je daglimiet voor AI.</li>
           <li><b>Gist in zakjes</b>: kies als eenheid <b>zakjes</b> en vul <b>gram per zakje</b> in (bv. 11,5 g droge gist). De tegel toont dan bv. "3 / 2 zakjes · 11,5 g/zakje", en de boodschappenlijst rekent een recept in gram om naar hele zakjes (23 g = 2 zakjes).</li>
         </ul>
@@ -2021,7 +2023,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <h3>Analyse de dégustation par l'IA</h3>
         <div class="steps">
           <div class="step"><div><b>Rédigez votre commentaire</b> — soyez précis : « esters de banane dominants, moins amer que prévu, un peu mince ».</div></div>
-          <div class="step"><div><b>Cliquez sur Analyser</b> <i class="fas fa-brain" style="font-size:11px"></i>. L'IA compare votre description à la recette.</div></div>
+          <div class="step"><div><b>Cliquez sur Analyser</b> <i class="fas fa-brain" style="font-size:11px"></i>. L'IA compare votre description à la recette ; les conseils s'affichent au fur et à mesure de leur rédaction.</div></div>
           <div class="step"><div><b>Lisez les conseils :</b> causes probables et pistes pour le prochain brassin. Ils sont enregistrés avec la note ; rouvrez-les avec <b>Afficher l'analyse IA</b>.</div></div>
         </div>
 <div class="callout note"><i class="fas fa-circle-info"></i><div>L'analyse demande un commentaire écrit et compte dans votre limite quotidienne de demandes à l'IA.</div></div>
@@ -2053,6 +2055,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
           <li><strong>Basculez</strong> entre cartes (avec verres) et un tableau compact.</li>
           <li><strong>Ajustez les quantités</strong> quand vous achetez ou utilisez quelque chose. Elles sont arrondies : kg au gramme près, g en grammes entiers. Seuls les administrateurs et maîtres brasseurs modifient le stock ; les brasseurs peuvent le consulter ; les dégustateurs ne le voient pas.</li>
           <li><strong>Lots</strong> — dans le formulaire de stock d'un ingrédient, ajoutez un <b>lot</b> pour ce que vous avez acheté ensemble : <b>numéro de lot</b>, <b>quantité</b>, la date sur l'emballage en <b>DDM</b> (à consommer de préférence avant) ou <b>DLC</b> (à consommer jusqu'au), et jusqu'à 2 photos de l'emballage. L'ingrédient affiche alors le lot qui arrive à échéance en premier (p. ex. « 2 sachets · DLC 20 déc. 2026 ») ; à partir de 30 jours avant (réglable par l'administrateur sous <b>Paramètres → Brasserie → Alerte de durabilité</b>), il apparaît aussi dans le groupe <b>Expire bientôt</b> en haut. Une DDM dépassée s'affiche en orange (souvent encore utilisable), une DLC dépassée en rouge (ne plus utiliser). Les lots à quantité 0, ou les ingrédients sans stock, ne donnent pas d'alerte. Les brasseurs voient les lots, les dégustateurs non.</li>
+          <li><strong>Lots et total du stock</strong> — les lots sont facultatifs. Dès qu'un ingrédient a des lots, le champ de stock s'appelle <b>Hors lot</b> et le total est ce nombre plus les quantités des lots : ajouter ou supprimer un lot modifie donc le total. Pour mettre en lot du stock que vous aviez déjà, diminuez <b>Hors lot</b> d'autant. À l'arrivée d'une commande, cochez <b>Comme nouveau lot</b> avant <b>Réceptionner</b> : la livraison devient un lot ; remplissez le lot et la date et enregistrez.</li>
           <li><strong>Lire lot et date</strong> — sous une photo de l'emballage, <b>Lire lot et date</b> laisse l'IA lire le numéro de lot et la date (DDM ou DLC) et les remplit. Vérifiez ce qui a été rempli avant d'enregistrer ; si DDM ou DLC n'est pas clair, choisissez le type vous-même. Cela compte dans votre limite quotidienne d'IA.</li>
         </ul>
       </div>

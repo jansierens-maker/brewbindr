@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
-import { createClient } from "@supabase/supabase-js";
-import { consumeAiQuota } from './_lib/aiQuota.js';
+import { authorizeAi } from './_lib/aiQuota.js';
+import { logAi, usageOf, withThinking } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
 import { CLARITY, CONFIDENCE, HEAD_COLOUR, HEAD_TEXTURE, colourPrompt, parseColourEstimate, validateColourRequest } from './_lib/photoColour.js';
 
@@ -12,24 +12,14 @@ export default async function handler(req: any, res: any) {
     return res.status(405).end(`Method ${req.method} Not Allowed`);
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!supabaseUrl || !supabaseAnonKey) {
-    console.error("Supabase configuration missing in API handler");
-    return res.status(500).json({ error: 'Internal configuration error' });
-  }
-
-  const token = req.headers.authorization?.split(' ')[1];
-  if (!token) return res.status(401).json({ error: 'Authentication required' });
-  const supabase = createClient(supabaseUrl, supabaseAnonKey);
-  const { data: { user }, error } = await supabase.auth.getUser(token);
-  if (error || !user) return res.status(401).json({ error: 'Invalid or expired session' });
-
+  const started = Date.now();
   const invalid = validateColourRequest(req.body);
   if (invalid) return res.status(400).json({ error: invalid });
   const { image, mime, target_ebc, style } = req.body;
 
-  if (!(await consumeAiQuota(res, token))) return;
+  // Sign-in check and daily limit (counted only for valid requests), together
+  if (!(await authorizeAi(res, req.headers.authorization?.split(' ')[1]))) return;
+  const authMs = Date.now() - started;
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -39,8 +29,9 @@ export default async function handler(req: any, res: any) {
 
   try {
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+    const geminiStart = Date.now();
     const result = await callWithRetry(async (model) => {
-      const response = await ai.models.generateContent({
+      const response = await withThinking('estimate-colour', CONFIG, config => ai.models.generateContent({
         model,
         contents: [{
           role: 'user',
@@ -49,22 +40,13 @@ export default async function handler(req: any, res: any) {
             { text: colourPrompt(target_ebc, style) },
           ],
         }],
-        config: {
-          responseMimeType: "application/json",
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              ebc: { type: Type.NUMBER },
-              clarity: { type: Type.STRING, enum: [...CLARITY] },
-              head_colour: { type: Type.STRING, enum: [...HEAD_COLOUR] },
-              head_texture: { type: Type.STRING, enum: [...HEAD_TEXTURE] },
-              confidence: { type: Type.STRING, enum: [...CONFIDENCE] },
-            },
-            required: ['ebc', 'clarity', 'head_colour', 'head_texture', 'confidence'],
-          },
-        },
-      });
-      return { text: response.text };
+        config,
+      }));
+      return { text: response.text, usage: usageOf(response) };
+    });
+    logAi({
+      endpoint: 'estimate-colour', ok: !!result.answer, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started,
+      attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`), usage: result.answer?.usage,
     });
     if (!result.answer) {
       console.error("API Error:", result.error || "Unknown error occurred");
@@ -78,3 +60,19 @@ export default async function handler(req: any, res: any) {
     res.status(500).json({ error: 'An error occurred while estimating the colour. Please try again later.' });
   }
 }
+
+/** JSON answer in a fixed shape */
+const CONFIG = {
+  responseMimeType: "application/json",
+  responseSchema: {
+    type: Type.OBJECT,
+    properties: {
+      ebc: { type: Type.NUMBER },
+      clarity: { type: Type.STRING, enum: [...CLARITY] },
+      head_colour: { type: Type.STRING, enum: [...HEAD_COLOUR] },
+      head_texture: { type: Type.STRING, enum: [...HEAD_TEXTURE] },
+      confidence: { type: Type.STRING, enum: [...CONFIDENCE] },
+    },
+    required: ['ebc', 'clarity', 'head_colour', 'head_texture', 'confidence'],
+  },
+};
