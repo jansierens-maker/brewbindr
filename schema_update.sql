@@ -3814,3 +3814,10 @@ DO $$ BEGIN
     ALTER TABLE public.breweries ADD CONSTRAINT breweries_expiry_warning_days_check CHECK (expiry_warning_days BETWEEN 0 AND 365);
   END IF;
 END $$;
+
+-- Review #244: no direct EXECUTE on the photo trigger functions and photo_target_exists()
+REVOKE EXECUTE ON FUNCTION public.breweries_guard_photo_limit() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.photos_before_insert() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.photos_after_delete() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.delete_item_photos() FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.photo_target_exists(UUID, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
