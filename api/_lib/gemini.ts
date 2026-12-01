@@ -65,3 +65,31 @@ export interface AiLogLine {
 /** One line per AI request in the server log: timings and counts only, never content */
 export const formatAiLog = (line: AiLogLine) => `ai ${JSON.stringify(line)}`;
 export const logAi = (line: AiLogLine) => console.log(formatAiLog(line));
+
+/**
+ * For the photo buttons: Gemini sometimes takes 40 s or more for a photo (seen 1 Dec 2026),
+ * and the function stops at maxDuration without an answer. So each attempt gets a time
+ * limit, and a slow primary model is followed by the lighter one right away.
+ */
+export const PHOTO_ATTEMPT_TIMEOUT_MS = 25000;
+export const PHOTO_PLAN: { model: string; waitMs: number }[] = [
+  { model: 'gemini-3.5-flash', waitMs: 0 },
+  { model: 'gemini-3.5-flash-lite', waitMs: 0 },
+];
+
+/**
+ * Runs one attempt with a time limit: the call gets an abort signal, and a slow call fails
+ * with "Timed out after N s" (which callWithRetry retries on the next model).
+ */
+export const withTimeout = async <R>(ms: number, call: (signal: AbortSignal) => Promise<R>): Promise<R> => {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error(`Timed out after ${ms / 1000} s`)); }, ms);
+  });
+  try {
+    return await Promise.race([call(controller.signal), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
