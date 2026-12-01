@@ -1314,7 +1314,7 @@ const nl: Translations = {
   ai_kind_gemini: "Gemini-fout",
   ai_kind_other: "Andere fout",
   ai_admin_attempts: "{n} pogingen",
-  ai_admin_help: "Mislukt: geen antwoord, telt niet mee voor de daglimiet. Afgebroken: de aanvraag werd gestopt op haar tijdslimiet. Terugval: het lukte, maar pas na een nieuwe poging of met het lichtere model. Alleen de foutmelding wordt bewaard, nooit wat de gebruiker invoerde; na 90 dagen verdwijnen de gegevens.",
+  ai_admin_help: "Mislukt: geen antwoord, telt niet mee voor de daglimiet. Afgebroken: de aanvraag werd gestopt op haar tijdslimiet. Terugval: het lukte, maar pas na een nieuwe poging of met het andere model. Alleen de foutmelding wordt bewaard, nooit wat de gebruiker invoerde; na 90 dagen verdwijnen de gegevens.",
   photos_kind_tasting: "Proefnotities",
   photos_kind_label: "Etiketten",
   photos_kind_ingredient: "Ingrediënten",
