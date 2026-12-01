@@ -155,11 +155,14 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
   const handleAnalyze = async () => {
     if (!note.comments) return;
     setAnalyzing(true);
+    const before = note.ai_feedback;
     try {
-      const feedback = await gemini.analyzeTasting(recipe, note.comments);
+      const feedback = await gemini.analyzeTasting(recipe, note.comments, text => setNote(prev => ({ ...prev, ai_feedback: text })));
       setNote(prev => ({ ...prev, ai_feedback: feedback }));
     } catch (error: any) {
       console.error(error?.message);
+      // A cut-off answer is not kept
+      setNote(prev => ({ ...prev, ai_feedback: before }));
       if (error?.code === 'AI_DAILY_LIMIT') alert(t('ai_daily_limit' as any));
     } finally {
       setAnalyzing(false);
@@ -294,7 +297,7 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
             <i className="fas fa-glass-cheers text-2xl" aria-hidden="true"></i>
             <h3 className="text-xl font-bold">{t('cicerone_analysis')}</h3>
           </div>
-          <div className="prose prose-stone text-stone-800 whitespace-pre-wrap">{note.ai_feedback}</div>
+          <div className="prose prose-stone text-stone-800 whitespace-pre-wrap" aria-busy={analyzing}>{note.ai_feedback}</div>
         </div>
       )}
     </div>

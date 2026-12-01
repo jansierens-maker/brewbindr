@@ -115,10 +115,11 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
     setIsAnalyzing(true);
     setAiAnalysis(null);
     try {
-      const feedback = await gemini.analyzeRecipe(recipe);
+      const feedback = await gemini.analyzeRecipe(recipe, setAiAnalysis);
       setAiAnalysis(feedback);
     } catch (error: any) {
-      console.error("AI Analysis failed:", error);
+      console.error("AI Analysis failed:", error?.message);
+      setAiAnalysis(null); // a cut-off answer is not kept
       alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit' as any) : (error?.message || "Failed to analyze recipe. Please try again later."));
     } finally {
       setIsAnalyzing(false);
@@ -319,7 +320,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                 <i className="fas fa-award text-xl"></i>
                 <h3 className="font-black uppercase tracking-widest text-sm">{t('cicerone_analysis')}</h3>
               </div>
-              <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap text-stone-200">
+              <div className="prose prose-invert prose-sm max-w-none whitespace-pre-wrap text-stone-200" aria-busy={isAnalyzing}>
                 {aiAnalysis}
               </div>
             </div>

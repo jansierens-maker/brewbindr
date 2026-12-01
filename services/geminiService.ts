@@ -1,6 +1,7 @@
 
 import { Recipe } from "../types";
 import { supabase } from "./supabaseClient";
+import { readAiText } from "./aiStream";
 
 export class GeminiService {
   private getCacheKey(input: any): string {
@@ -67,7 +68,8 @@ export class GeminiService {
     return data;
   }
 
-  async analyzeTasting(recipe: Recipe, notes: string): Promise<string> {
+  /** onText gets all text so far while the answer is being written */
+  async analyzeTasting(recipe: Recipe, notes: string, onText?: (text: string) => void): Promise<string> {
     const cacheKey = `tasting_${this.getCacheKey({ recipeId: recipe.id, name: recipe.name, notes })}`;
     const cached = this.getCache(cacheKey);
     if (cached) return cached;
@@ -81,7 +83,7 @@ export class GeminiService {
     const response = await fetch('/api/analyze-tasting', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ recipe, notes })
+      body: JSON.stringify({ recipe, notes, stream: true })
     });
 
     if (!response.ok) {
@@ -89,13 +91,13 @@ export class GeminiService {
       throw Object.assign(new Error(errorData.error || 'Failed to analyze tasting'), { code: errorData.code });
     }
 
-    const data = await response.json();
-    const resultText = data.text || "";
+    const resultText = await readAiText(response, onText);
     this.setCache(cacheKey, resultText);
     return resultText;
   }
 
-  async analyzeRecipe(recipe: Recipe): Promise<string> {
+  /** onText gets all text so far while the answer is being written */
+  async analyzeRecipe(recipe: Recipe, onText?: (text: string) => void): Promise<string> {
     const cacheKey = `recipe_analysis_${this.getCacheKey({ id: recipe.id, name: recipe.name, ingredients: recipe.ingredients })}`;
     const cached = this.getCache(cacheKey);
     if (cached) return cached;
@@ -109,7 +111,7 @@ export class GeminiService {
     const response = await fetch('/api/analyze-recipe', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ recipe })
+      body: JSON.stringify({ recipe, stream: true })
     });
 
     if (!response.ok) {
@@ -117,8 +119,7 @@ export class GeminiService {
       throw Object.assign(new Error(errorData.error || 'Failed to analyze recipe'), { code: errorData.code });
     }
 
-    const data = await response.json();
-    const resultText = data.text || "";
+    const resultText = await readAiText(response, onText);
     this.setCache(cacheKey, resultText);
     return resultText;
   }
