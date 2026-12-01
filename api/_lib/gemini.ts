@@ -93,3 +93,20 @@ export const withTimeout = async <R>(ms: number, call: (signal: AbortSignal) => 
     clearTimeout(timer);
   }
 };
+
+export type AiErrorKind = 'timeout' | 'overloaded' | 'gemini' | 'other';
+
+/** The kind of a failed AI call, for the admin overview */
+export const errorKind = (message: string): AiErrorKind => {
+  if (/timed? ?out|DEADLINE|abort/i.test(message)) return 'timeout';
+  if (/\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(message)) return 'overloaded';
+  if (/\b(400|403|404|500)\b|INVALID_ARGUMENT|INTERNAL|PERMISSION_DENIED|NOT_FOUND|SAFETY|blocked/i.test(message)) return 'gemini';
+  return 'other';
+};
+
+/** Gemini's error message without the JSON around it, short (the admin overview keeps 300 characters) */
+export const errorText = (message: string) => {
+  let text = message;
+  try { const parsed = JSON.parse(message); if (parsed?.error?.message) text = parsed.error.message; } catch { /* plain text */ }
+  return text.slice(0, 300);
+};

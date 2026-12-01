@@ -1,6 +1,6 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { authorizeAi } from './_lib/aiQuota.js';
+import { authorizeAi, finishAi } from './_lib/aiQuota.js';
 import { logAi, usageOf, withThinking } from './_lib/gemini.js';
 
 export default async function handler(req: any, res: any) {
@@ -22,18 +22,20 @@ export default async function handler(req: any, res: any) {
   }
 
   // Sign-in check and daily limit per user (counted only for valid requests), together
-  if (!(await authorizeAi(res, req.headers.authorization?.split(' ')[1]))) return;
+  const call = await authorizeAi(res, req.headers.authorization?.split(' ')[1], 'generate-recipe');
+  if (!call) return;
   const authMs = Date.now() - started;
 
+  const model = "gemini-3.5-flash";
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       console.error("GEMINI_API_KEY is not configured");
+      await finishAi(call, { ok: false, error: 'GEMINI_API_KEY is not configured' });
       return res.status(500).json({ error: 'AI service is currently unavailable.' });
     }
 
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
-    const model = "gemini-3.5-flash";
     const geminiStart = Date.now();
     const response = await withThinking('generate-recipe', {
       responseMimeType: "application/json",
@@ -62,11 +64,13 @@ export default async function handler(req: any, res: any) {
       config,
     }));
 
+    await finishAi(call, { ok: true, model, attempts: 1 });
     logAi({ endpoint: 'generate-recipe', ok: true, model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage: usageOf(response) });
     res.status(200).json(JSON.parse(response.text || '{}'));
   } catch (error: any) {
     console.error("API Error:", error.message || "Unknown error occurred");
     logAi({ endpoint: 'generate-recipe', ok: false, totalMs: Date.now() - started });
+    await finishAi(call, { ok: false, model, attempts: 1, error: error?.message || 'Unknown error' });
     let clientMessage = 'An error occurred during recipe generation. Please try again later.';
     try { const parsed = JSON.parse(error.message); if (parsed?.error?.message) clientMessage = parsed.error.message; } catch {}
     res.status(500).json({ error: clientMessage });

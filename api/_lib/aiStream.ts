@@ -22,7 +22,7 @@ export async function pipeText(
   chunks: AsyncIterable<Chunk>,
   errorMessage: string,
   now: () => number = Date.now,
-): Promise<{ ok: boolean; firstMs?: number; usage?: TokenUsage; chars: number }> {
+): Promise<{ ok: boolean; firstMs?: number; usage?: TokenUsage; chars: number; error?: string }> {
   const start = now();
   res.status(200);
   res.setHeader('Content-Type', STREAM_CONTENT_TYPE);
@@ -42,9 +42,10 @@ export async function pipeText(
     res.write(streamLine({ done: true }));
     return { ok: true, firstMs, usage, chars };
   } catch (e) {
-    console.error('API Error:', (e as Error)?.message || 'Unknown error occurred');
+    const error = (e as Error)?.message || 'Unknown error occurred';
+    console.error('API Error:', error);
     res.write(streamLine({ error: errorMessage }));
-    return { ok: false, firstMs, usage, chars };
+    return { ok: false, firstMs, usage, chars, error };
   } finally {
     res.end();
   }
