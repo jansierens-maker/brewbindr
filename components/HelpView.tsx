@@ -155,6 +155,34 @@ const HelpView: React.FC = () => {
         </div>
       </section>
 
+      <section className="bg-white p-8 rounded-3xl border border-stone-200 shadow-sm space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="bg-stone-100 p-3 rounded-2xl text-stone-600">
+            <i className="fas fa-scale-balanced text-2xl" aria-hidden="true"></i>
+          </div>
+          <h3 className="text-2xl font-black text-stone-900">{t('help_license_title')}</h3>
+        </div>
+        <p className="text-sm text-stone-600 leading-relaxed">{t('help_license_desc')}</p>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm font-bold">
+          <a
+            href="https://github.com/jansierens-maker/brewbindr/blob/main/LICENSE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-amber-600 hover:text-amber-700 underline"
+          >
+            {t('help_license_link')}
+          </a>
+          <a
+            href="/third-party-licenses.txt"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-amber-600 hover:text-amber-700 underline"
+          >
+            {t('help_third_party_link')}
+          </a>
+        </div>
+      </section>
+
       {isAdmin && (
         <section className="bg-stone-900 p-8 rounded-3xl text-white space-y-6">
           <div className="flex items-center gap-3">

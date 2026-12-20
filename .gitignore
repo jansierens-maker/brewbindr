@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Fonts and icons copied from node_modules (scripts/vendor-assets.mjs)
+public/vendor
 *.local
 
 # Editor directories and files
