@@ -4,7 +4,9 @@ Thanks for your interest in BrewBindr! Bug reports, ideas and pull requests are 
 
 ## License of contributions
 
-BrewBindr is **source available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md); it is not an OSI-approved open source license. By submitting a contribution (code, documentation, translations or other material) you confirm that you have the right to do so and agree that it is licensed under the same terms as the project.
+BrewBindr is **source available** under the [PolyForm Noncommercial License 1.0.0](LICENSE.md); it is not an OSI-approved open source license.
+
+Before a contribution (code, documentation, translations, data or other material) can be merged, you agree to the [Contributor License Agreement](CLA.md) by ticking its box in the pull request template. In short: you keep your copyright, you confirm that you have the right to submit the contribution, and you allow the maintainer to distribute it under the project license and under other licenses later, commercial ones included. If part of the contribution comes from someone else or was written with an AI tool, say so in the pull request.
 
 ## Reporting bugs and requesting features
 
