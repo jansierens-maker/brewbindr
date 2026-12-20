@@ -8,6 +8,7 @@
 
 ## Checklist
 
+- [ ] I agree to the [Contributor License Agreement](https://github.com/jansierens-maker/brewbindr/blob/main/CLA.md) for this contribution
 - [ ] `npm test` and `npm run build` pass
 - [ ] User-facing strings are in `services/i18n.ts` (EN, NL, FR)
 - [ ] Form controls have `id`, `name`, a label and `maxLength`; icon-only buttons have `aria-label` or `title`
