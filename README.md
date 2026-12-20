@@ -132,5 +132,9 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and the [Co
 
 BrewBindr is source available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md): free to use, change and share for noncommercial purposes. It is not an OSI-approved open source license.
 
+Text and data mining, including the training of AI models, is reserved (Article 4 of Directive (EU) 2019/790). The deployed app states this in machine-readable form as well: `robots.txt`, `/.well-known/tdmrep.json` and a `tdm-reservation` header.
+
+Third-party software keeps its own license. Every build writes `dist/third-party-licenses.txt` (linked from Help) with the licenses of the npm packages in the app. Fonts ([Fontsource](https://fontsource.org), SIL OFL 1.1) and icons ([Font Awesome Free](https://fontawesome.com/license/free), CC BY 4.0 / OFL 1.1 / MIT) are copied from `node_modules` to `public/vendor/` by `scripts/vendor-assets.mjs` and served from the app's own domain, so no visitor data goes to Google Fonts or a CDN.
+
 ---
 © 2026 Jan Sierens — BrewBindr
