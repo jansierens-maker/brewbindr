@@ -19,9 +19,9 @@ test.describe('Help & Manuals', () => {
       // Modal didn't show up, which is fine
     }
 
-    // Navigate to Help view via Topbar help icon
-    // Using title attribute for better reliability
-    const topbarHelpBtn = page.getByRole('button', { name: /help/i });
+    // Navigate to Help view via the Topbar help icon: only that button has a title
+    // (the sidebar has a Help button too, so its name alone matches both)
+    const topbarHelpBtn = page.getByTitle(/help/i);
 
     await expect(topbarHelpBtn).toBeVisible({ timeout: 10000 });
     await topbarHelpBtn.click();

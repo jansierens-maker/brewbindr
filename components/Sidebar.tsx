@@ -141,14 +141,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
               className="absolute bottom-full left-0 right-0 mb-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-[var(--radius-sm)] shadow-lg py-1 z-[120]"
             >
               <button role="menuitem" onClick={() => handleUserMenuItem('settings')} className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--color-text)] hover:bg-[var(--color-bg-hover)] text-left">
-                <i className="fas fa-sliders w-4 text-center text-xs text-[var(--color-text-xmuted)]" aria-hidden="true"></i> {t('settings_nav_label')}
+                <i className="fas fa-sliders fa-fw text-xs text-[var(--color-text-xmuted)]" aria-hidden="true"></i> {t('settings_nav_label')}
               </button>
               <button role="menuitem" onClick={() => handleUserMenuItem('team')} className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-[var(--color-text)] hover:bg-[var(--color-bg-hover)] text-left">
-                <i className="fas fa-users w-4 text-center text-xs text-[var(--color-text-xmuted)]" aria-hidden="true"></i> {t('team_label')}
+                <i className="fas fa-users fa-fw text-xs text-[var(--color-text-xmuted)]" aria-hidden="true"></i> {t('team_label')}
               </button>
               <div className="my-1 border-t border-[var(--color-border)]"></div>
               <button role="menuitem" onClick={handleSignOut} className="w-full flex items-center gap-2.5 px-3 py-2 text-[13px] text-red-600 hover:bg-red-50 text-left">
-                <i className="fas fa-right-from-bracket w-4 text-center text-xs" aria-hidden="true"></i> {t('sign_out_btn')}
+                <i className="fas fa-right-from-bracket fa-fw text-xs" aria-hidden="true"></i> {t('sign_out_btn')}
               </button>
             </div>
           )}

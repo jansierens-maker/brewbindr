@@ -95,7 +95,7 @@ const ConnectionDetails: React.FC<Props> = ({ onResync }) => {
             <p className={label}>{t('rls_status')}</p>
             {rlsStatus ? (
               <div className={`p-4 rounded-2xl border flex items-center gap-3 ${rlsStatus.enabled ? 'bg-green-50 border-green-100 text-green-700' : 'bg-red-50 border-red-100 text-red-700'}`}>
-                <i className={`fas ${rlsStatus.enabled ? 'fa-shield-check' : 'fa-shield-exclamation'} text-xl`} aria-hidden="true"></i>
+                <i className={`fas ${rlsStatus.enabled ? 'fa-shield-halved' : 'fa-triangle-exclamation'} text-xl`} aria-hidden="true"></i>
                 <div>
                   <p className="text-xs font-black uppercase tracking-widest">{rlsStatus.enabled ? 'RLS Active' : 'RLS Check Failed'}</p>
                   {rlsStatus.reason && <p className="text-[10px] font-bold opacity-70">{rlsStatus.reason}</p>}
