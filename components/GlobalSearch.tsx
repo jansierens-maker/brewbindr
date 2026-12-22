@@ -126,7 +126,7 @@ const GlobalSearch: React.FC<Props> = ({ open, onClose, recipes, logs, library, 
                   <div key={h.key} id={`gs-${i}`} role="option" aria-selected={i === active} data-index={i}
                     onMouseMove={() => setActive(i)} onClick={() => choose(h)}
                     className={`mx-2 px-3 py-2 rounded-[var(--radius-sm)] flex items-center gap-3 cursor-pointer ${i === active ? 'bg-[var(--color-accent-light)]' : ''}`}>
-                    <i className={`fas ${icon[h.kind]} w-4 text-center text-xs text-[var(--color-text-xmuted)]`} aria-hidden="true"></i>
+                    <i className={`fas ${icon[h.kind]} fa-fw text-xs text-[var(--color-text-xmuted)]`} aria-hidden="true"></i>
                     <span className="flex-1 min-w-0">
                       <span className="block truncate font-semibold text-sm text-[var(--color-text)]">{h.label}</span>
                       {h.sub && <span className="block truncate text-[11px] text-[var(--color-text-muted)]">{h.sub}</span>}

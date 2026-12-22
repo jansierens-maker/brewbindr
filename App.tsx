@@ -1676,7 +1676,7 @@ const AppContent: React.FC = () => {
           <div className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-[250] flex items-center justify-center p-6">
             <div className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl animate-in zoom-in-95 duration-300 text-center">
               <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-6">
-                <i className="fas fa-cloud-slash text-2xl text-amber-600"></i>
+                <i className="fas fa-plug-circle-xmark text-2xl text-amber-600"></i>
               </div>
               <h3 className="text-2xl font-black text-stone-900 mb-2">{t('cloud_unavailable')}</h3>
               <p className="text-stone-500 font-medium mb-8 text-sm leading-relaxed">

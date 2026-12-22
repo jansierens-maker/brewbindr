@@ -46,9 +46,9 @@ const fa = join(modules, '@fortawesome', 'fontawesome-free');
 for (const file of ['fontawesome.min.css', 'solid.min.css']) {
   css.push(readFileSync(join(fa, 'css', file), 'utf8').replaceAll('../webfonts/', './webfonts/'));
 }
-for (const file of ['fa-solid-900.woff2', 'fa-solid-900.ttf']) {
-  copyFileSync(join(fa, 'webfonts', file), join(out, 'webfonts', file));
-}
+// Version 7 makes every icon 1.25em wide; the layout expects the icon's own width (fa-fw stays fixed)
+css.push(':root{--fa-width:auto}');
+copyFileSync(join(fa, 'webfonts', 'fa-solid-900.woff2'), join(out, 'webfonts', 'fa-solid-900.woff2'));
 
 writeFileSync(join(out, 'vendor.css'), css.join('\n') + '\n');
 
@@ -62,4 +62,4 @@ const licenses = [
 });
 writeFileSync(join(out, 'LICENSES.txt'), licenses.join('\n'));
 
-console.log(`vendor-assets: ${css.length - 3} font faces and Font Awesome solid copied to public/vendor/`);
+console.log(`vendor-assets: ${css.length - 4} font faces and Font Awesome solid copied to public/vendor/`);
