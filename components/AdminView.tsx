@@ -8,6 +8,7 @@ import BackupRestore from './BackupRestore';
 import ConnectionDetails from './ConnectionDetails';
 import AdminTranslations from './AdminTranslations';
 import AdminAiUsage from './AdminAiUsage';
+import AdminAiModels from './AdminAiModels';
 import type { LibraryIngredient } from '../types';
 import { TYPE_LABEL, type LibraryItemType } from '../services/libraryTypes';
 
@@ -125,6 +126,8 @@ const AdminView: React.FC<AdminViewProps> = ({
       )}
 
       {isAdmin && <AdminBreweries />}
+
+      {isAdmin && <AdminAiModels />}
 
       {isAdmin && <AdminAiUsage />}
 

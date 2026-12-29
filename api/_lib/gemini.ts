@@ -1,6 +1,7 @@
 // Shared by the AI endpoints: how long Gemini may think per task, and a log line per call.
 // Files under api/_lib are not exposed as routes.
 import { ThinkingLevel } from '@google/genai';
+import { findModel, type AiFunction } from './aiModels.js';
 
 /**
  * Without a setting, Gemini 3.5 thinks at its default (high) level, which makes every call
@@ -16,7 +17,7 @@ export const THINKING = {
   'analyze-tasting': ThinkingLevel.LOW,
 } as const;
 
-export type AiEndpoint = keyof typeof THINKING;
+export type AiEndpoint = AiFunction;
 
 /** The model refuses the thinking setting (e.g. a model without that level): worth one more try without it */
 export const isThinkingRejected = (message: string) =>
@@ -28,11 +29,14 @@ export const isThinkingRejected = (message: string) =>
  */
 export const withThinking = async <C extends object, R>(
   endpoint: AiEndpoint,
+  model: string,
   config: C,
   call: (config: C & { thinkingConfig?: { thinkingLevel: ThinkingLevel } }) => Promise<R>,
 ): Promise<R> => {
+  const wanted = THINKING[endpoint];
+  const thinkingLevel = wanted === ThinkingLevel.MINIMAL && findModel(model)?.noMinimalThinking ? ThinkingLevel.LOW : wanted;
   try {
-    return await call({ ...config, thinkingConfig: { thinkingLevel: THINKING[endpoint] } });
+    return await call({ ...config, thinkingConfig: { thinkingLevel } });
   } catch (e) {
     if (!isThinkingRejected((e as Error)?.message || '')) throw e;
     return call(config);
@@ -68,15 +72,10 @@ export const logAi = (line: AiLogLine) => console.log(formatAiLog(line));
 
 /**
  * For the photo buttons: Gemini sometimes takes 40 s or more for a photo (seen 1 Dec 2026),
- * and the function stops at maxDuration without an answer. So each attempt gets a time
- * limit. Reading a label or judging a colour is simple work: the lighter, faster model goes
- * first (Jan, 1 Dec 2026), the full model only when it is slow or overloaded.
+ * and the function stops at maxDuration without an answer. So each attempt gets a time limit,
+ * after which the fallback model takes over.
  */
 export const PHOTO_ATTEMPT_TIMEOUT_MS = 25000;
-export const PHOTO_PLAN: { model: string; waitMs: number }[] = [
-  { model: 'gemini-3.5-flash-lite', waitMs: 0 },
-  { model: 'gemini-3.5-flash', waitMs: 0 },
-];
 
 /**
  * Runs one attempt with a time limit: the call gets an abort signal, and a slow call fails

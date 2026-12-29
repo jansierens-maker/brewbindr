@@ -1,4 +1,5 @@
 // Shared by api/translate-items and its unit tests. Files under api/_lib are not exposed as routes.
+import type { PlanStep } from './aiModels.js';
 
 export const TRANSLATE_LANGS = ['nl', 'fr', 'en'] as const;
 export const TRANSLATE_FIELDS = ['description', 'profile', 'examples', 'notes', 'use_for'] as const;
@@ -116,19 +117,10 @@ export const parseResult = (raw: string, inputs: TranslateInput[]): TranslateRes
   return out;
 };
 
-// ---- Calling Gemini: retries, a lighter model, a time limit per attempt, and a report ----
+// ---- Calling the model: retries, a fallback model, a time limit per attempt, and a report ----
 
-export const PRIMARY_MODEL = 'gemini-3.5-flash';
-/** When the primary model stays overloaded: a lighter one (same output format) */
-export const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 /** Each Gemini call may take this long before it is given up */
 export const ATTEMPT_TIMEOUT_MS = 45000;
-/** Two attempts on the primary model, then one on the fallback, with these pauses in between */
-export const PLAN: { model: string; waitMs: number }[] = [
-  { model: PRIMARY_MODEL, waitMs: 0 },
-  { model: PRIMARY_MODEL, waitMs: 2000 },
-  { model: FALLBACK_MODEL, waitMs: 5000 },
-];
 
 export interface Attempt {
   model: string;
@@ -139,9 +131,9 @@ export interface Attempt {
   error?: string;
 }
 
-/** Worth another try: overloaded, internal error or time limit. Not: bad request, quota, safety. */
+/** Worth another try: overloaded, internal error, time limit, or a model that is gone (the fallback may work). Not: bad request, quota, safety. */
 export const isRetryable = (message: string) =>
-  /\b(503|500|504)\b|UNAVAILABLE|high demand|overloaded|INTERNAL|DEADLINE|timed? ?out|abort/i.test(message);
+  /\b(503|500|504|404)\b|NOT_FOUND|UNAVAILABLE|high demand|overloaded|INTERNAL|DEADLINE|timed? ?out|abort/i.test(message);
 
 export interface GeminiAnswer {
   text?: string;
@@ -150,15 +142,15 @@ export interface GeminiAnswer {
 }
 
 /**
- * Runs the plan: stops at the first answer, or at an error that is not worth retrying.
+ * Runs the plan (planFor): stops at the first answer, or at an error that is not worth retrying.
  * `call` makes one Gemini call; `sleep` waits (injected for tests).
  */
-export const callWithRetry = async (
-  call: (model: string) => Promise<GeminiAnswer>,
+export const callWithRetry = async <T = GeminiAnswer>(
+  plan: PlanStep[],
+  call: (model: string) => Promise<T>,
   sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms)),
   now: () => number = Date.now,
-  plan: { model: string; waitMs: number }[] = PLAN,
-): Promise<{ answer?: GeminiAnswer; model?: string; attempts: Attempt[]; error?: string }> => {
+): Promise<{ answer?: T; model?: string; attempts: Attempt[]; error?: string }> => {
   const attempts: Attempt[] = [];
   let lastError = '';
   for (const step of plan) {
@@ -174,7 +166,7 @@ export const callWithRetry = async (
       if (!isRetryable(lastError)) break;
     }
   }
-  return { attempts, error: lastError };
+  return { attempts, model: attempts.at(-1)?.model, error: lastError };
 };
 
 /** A readable message from a Gemini error (its JSON body when there is one). */
