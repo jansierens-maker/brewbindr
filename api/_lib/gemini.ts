@@ -51,7 +51,16 @@ export const usageOf = (response: { usageMetadata?: { promptTokenCount?: number;
   return { prompt: u?.promptTokenCount, output: u?.candidatesTokenCount, thoughts: u?.thoughtsTokenCount, total: u?.totalTokenCount };
 };
 
-export interface AiLogLine {
+export interface GoogleInfo { googleMs?: number; tier?: string }
+
+/** How long Google itself says it worked on the answer, and in which service tier (response headers) */
+export const googleInfo = (response: { sdkHttpResponse?: { headers?: Record<string, string> } }): GoogleInfo => {
+  const headers = response.sdkHttpResponse?.headers;
+  const dur = /dur=(\d+)/.exec(headers?.['server-timing'] ?? '')?.[1];
+  return { googleMs: dur === undefined ? undefined : Number(dur), tier: headers?.['x-gemini-service-tier'] };
+};
+
+export interface AiLogLine extends GoogleInfo {
   endpoint: AiEndpoint;
   ok: boolean;
   model?: string;
@@ -62,6 +71,8 @@ export interface AiLogLine {
   /** Gemini, all attempts together */
   geminiMs?: number;
   totalMs: number;
+  /** Test button: a request to Google without a model at work, so only the connection and the key */
+  connectMs?: number;
   attempts?: string[];
   usage?: TokenUsage;
 }

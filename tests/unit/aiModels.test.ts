@@ -4,7 +4,7 @@ import { cleanBySchema, parseRecipeAnswer } from '../../api/_lib/recipeAnswer';
 import { monthCost, settingsFromRows } from '../../services/aiModelService';
 
 const supabase = vi.hoisted(() => ({ getUser: vi.fn(), rpc: vi.fn() }));
-const gemini = vi.hoisted(() => ({ generateContent: vi.fn(), generateContentStream: vi.fn() }));
+const gemini = vi.hoisted(() => ({ generateContent: vi.fn(), generateContentStream: vi.fn(), get: vi.fn(async () => ({})) }));
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth: { getUser: supabase.getUser }, rpc: supabase.rpc }) }));
 vi.mock('@google/genai', async original => ({
   ...(await original<typeof import('@google/genai')>()),

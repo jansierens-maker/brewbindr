@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThinkingLevel } from '@google/genai';
-import { THINKING, formatAiLog, isThinkingRejected, usageOf, withThinking } from '../../api/_lib/gemini';
+import { THINKING, formatAiLog, googleInfo, isThinkingRejected, usageOf, withThinking } from '../../api/_lib/gemini';
 
 const supabase = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -53,6 +53,12 @@ describe('thinking level per AI task', () => {
     await expect(withThinking('analyze-recipe', 'gemini-3.8-flash', {}, call)).rejects.toThrow('high demand');
     expect(call).toHaveBeenCalledTimes(1);
     expect(isThinkingRejected('{"error":{"code":400,"message":"Invalid argument"}}')).toBe(false);
+  });
+
+  it('reads the time and tier that Google reports', () => {
+    expect(googleInfo({ sdkHttpResponse: { headers: { 'server-timing': 'gfet4t7; dur=18650', 'x-gemini-service-tier': 'standard' } } }))
+      .toEqual({ googleMs: 18650, tier: 'standard' });
+    expect(googleInfo({})).toEqual({});
   });
 
   it('logs timings and token counts only', () => {

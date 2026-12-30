@@ -1,7 +1,7 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
-import { logAi, timedCall, usageOf } from './_lib/gemini.js';
+import { googleInfo, logAi, timedCall, usageOf } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
 import { parseRecipeAnswer } from './_lib/recipeAnswer.js';
 
@@ -81,7 +81,7 @@ export default async function handler(req: any, res: any) {
 
     const usage = usageOf(result.answer);
     await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });
-    logAi({ endpoint: 'generate-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage });
+    logAi({ endpoint: 'generate-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(result.answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
     res.status(200).json(recipe);
   } catch (error: any) {
     await fail(error?.message);
