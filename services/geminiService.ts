@@ -2,6 +2,7 @@
 import { Recipe } from "../types";
 import { supabase } from "./supabaseClient";
 import { readAiText } from "./aiStream";
+import type { AiLibraryNames } from "./aiRecipe";
 
 export class GeminiService {
   private getCacheKey(input: any): string {
@@ -41,8 +42,10 @@ export class GeminiService {
     }
   }
 
-  async generateRecipe(prompt: string): Promise<Recipe> {
-    const cacheKey = `recipe_${this.getCacheKey(prompt)}`;
+  /** library: the names the AI may pick from, so the recipe uses ingredients the user knows */
+  async generateRecipe(prompt: string, library?: AiLibraryNames): Promise<Recipe> {
+    // 'recipe2': answers from before the library names had no fruit or spices
+    const cacheKey = `recipe2_${this.getCacheKey({ prompt, library })}`;
     const cached = this.getCache(cacheKey);
     if (cached) return cached;
 
@@ -55,7 +58,7 @@ export class GeminiService {
     const response = await fetch('/api/generate-recipe', {
       method: 'POST',
       headers,
-      body: JSON.stringify({ prompt })
+      body: JSON.stringify({ prompt, library })
     });
 
     if (!response.ok) {

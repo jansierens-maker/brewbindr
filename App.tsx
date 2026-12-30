@@ -45,6 +45,7 @@ import { getSRMColor, formatBrewNumber, formatGravity, checkRecipeStock, normali
 import { canEditRecipe, canManageBrews, canManageLibrary, canManageRecipes, canPublish } from './services/permissions';
 import { Taster, batchNumbers, memberName } from './services/tasting';
 import { URL_IMPORT_ENABLED } from './services/features';
+import { miscDefaults } from './services/ingredientEdit';
 import { findDuplicateRecipes, approvedKeys, uniqueName, privateRecipeNames, privateLibraryNames, isUniqueViolation, nameKey, findPrivateIngredient, findByName, sharesName, goesByName } from './services/duplicates';
 import { parseBeerXml, BeerXmlImportResult } from './services/beerXmlService';
 import { WaterRole, isSameWater, withWaterLinks } from './services/beerXmlWater';
@@ -399,7 +400,9 @@ const AppContent: React.FC = () => {
         })),
         hops: (recipe.ingredients.hops || []).map(h => processItem(h, 'hop', { alpha: h.alpha_acid?.value || 5 })),
         cultures: (recipe.ingredients.cultures || []).map(c => processItem(c, 'culture', { attenuation: c.attenuation || 75, form: c.form || 'dry' })),
-        miscellaneous: (recipe.ingredients.miscellaneous || []).map(m => processItem(m, 'misc'))
+        miscellaneous: (recipe.ingredients.miscellaneous || []).map(m => processItem(m, 'misc',
+          // A new item gets its kind and moment from the recipe; a copy of a library item keeps its own
+          updatedLib.some(l => l.id === m.libraryId) ? {} : miscDefaults(m)))
       }
     };
 

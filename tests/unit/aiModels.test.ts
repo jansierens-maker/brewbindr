@@ -161,6 +161,23 @@ describe('AI endpoints use the chosen model', () => {
     expect(finished().map(p => p.p_status)).toEqual(['failed', 'failed']);
   });
 
+  it('sends the library names along and returns fruit and spices', async () => {
+    const { default: handler } = await import('../../api/generate-recipe');
+    const recipe = {
+      name: 'Mango IPA', type: 'all_grain', author: 'AI', batch_size: { unit: 'liters', value: 20 }, efficiency: { brewhouse: 72 }, boil_time: { unit: 'minutes', value: 60 },
+      ingredients: { fermentables: [], hops: [], cultures: [], miscellaneous: [{ name: 'Mango puree', type: 'flavor', use: 'secondary', amount: { unit: 'grams', value: 1200 } }] },
+    };
+    gemini.generateContent.mockResolvedValue({ text: JSON.stringify(recipe) });
+    const res = fakeRes();
+    await handler(request({ prompt: 'an IPA with mango', library: { hop: ['Citra', 'Saaz'] } }), res);
+    expect(res.body).toEqual(recipe);
+    expect(gemini.generateContent.mock.calls[0][0].contents[0].parts[0].text).toContain('<LIBRARY>\nHops: Citra; Saaz\n');
+    const refused = fakeRes();
+    await handler(request({ prompt: 'x', library: { hop: 'Citra' } }), refused);
+    expect(refused.statusCode).toBe(400);
+    expect(gemini.generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it('records the call without tokens on a database that does not know them yet', async () => {
     const { finishAi, userClient } = await import('../../api/_lib/aiQuota');
     supabase.rpc.mockImplementation(async (_: string, p: object) => 'p_input_tokens' in p ? { data: null, error: { code: 'PGRST202', message: 'x' } } : { data: true, error: null });

@@ -41,6 +41,16 @@ export function fromLibraryItem(kind: IngredientKind, current: Fermentable | Hop
   }
 }
 
+const MISC_TYPES = ['spice', 'fining', 'water_agent', 'herb', 'flavor', 'other'] as const;
+const MISC_USES = ['boil', 'mash', 'primary', 'secondary', 'bottling'] as const;
+
+/** Kind and moment for a new library item made from a recipe's extra (only values the library knows). */
+export const miscDefaults = (m: Pick<Misc, 'type' | 'use'>): Pick<LibraryIngredient, 'misc_type' | 'misc_use'> => {
+  const misc_type = MISC_TYPES.find(x => x === String(m.type || '').toLowerCase());
+  const misc_use = MISC_USES.find(x => x === String(m.use || '').toLowerCase());
+  return { ...(misc_type ? { misc_type } : {}), ...(misc_use ? { misc_use } : {}) };
+};
+
 /** The ingredient lists with one ingredient replaced. */
 export const replaceIngredient = (ings: Ingredients, kind: IngredientKind, idx: number, next: Fermentable | Hop | Culture | Misc): Ingredients => {
   const key = LIST[kind];

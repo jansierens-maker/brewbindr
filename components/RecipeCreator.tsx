@@ -15,7 +15,9 @@ import LabelCard from './LabelCard';
 import EfficiencyBanner from './EfficiencyBanner';
 import TargetGravityInput from './TargetGravityInput';
 import Combobox from './Combobox';
+import { nameKey } from '../services/duplicates';
 import { libraryOptions } from './libraryOptions';
+import { AiLibraryType, ingredientOrigin, libraryNamesForAi, linkAiRecipe } from '../services/aiRecipe';
 import { RecipeStage, needsNewVersion } from '../services/lifecycle';
 import { IngredientKind, newIngredient, fromLibraryItem, replaceIngredient, addIngredient as addIngredientTo } from '../services/ingredientEdit';
 
@@ -67,6 +69,8 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
 
   const [prompt, setPrompt] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
+  /** After generating: show per ingredient whether the library knows it */
+  const [fromAi, setFromAi] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const gemini = useMemo(() => new GeminiService(), []);
@@ -75,13 +79,14 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
     if (!prompt.trim()) return;
     setIsGenerating(true);
     try {
-      const generatedRecipe = await gemini.generateRecipe(prompt);
+      const generatedRecipe = await gemini.generateRecipe(prompt, libraryNamesForAi(library));
       if (generatedRecipe && generatedRecipe.name) {
         setRecipe({
           ...recipe,
-          ...generatedRecipe,
+          ...linkAiRecipe(generatedRecipe, library),
           id: recipe.id
         });
+        setFromAi(true);
         setPrompt('');
       }
     } catch (error: any) {
@@ -171,6 +176,31 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
   const getStatColor = (val: number, min?: number, max?: number) => {
     if (min === undefined && max === undefined) return 'text-white';
     return checkInRange(val, min, max) ? 'text-green-500' : 'text-red-500';
+  };
+
+  // What saving an AI recipe would add to the brewery's library
+  const newCount = useMemo(() => {
+    if (!fromAi) return 0;
+    const { fermentables, hops, cultures, miscellaneous } = recipe.ingredients;
+    const all: [AiLibraryType, { name?: string; libraryId?: string } | undefined][] = [
+      ...fermentables.map(i => ['fermentable', i] as [AiLibraryType, typeof i]), ...hops.map(i => ['hop', i] as [AiLibraryType, typeof i]),
+      ...cultures.map(i => ['culture', i] as [AiLibraryType, typeof i]), ...(miscellaneous ?? []).map(i => ['misc', i] as [AiLibraryType, typeof i]),
+      ['style', recipe.style],
+    ];
+    // A hop added twice is one new ingredient
+    return new Set(all.filter(([type, i]) => ingredientOrigin(library, type, i) === 'new').map(([type, i]) => `${type}:${nameKey(i?.name)}`)).size;
+  }, [fromAi, recipe.ingredients, recipe.style, library]);
+
+  const aiBadge = (type: AiLibraryType, ing: { name?: string; libraryId?: string } | undefined) => {
+    const origin = fromAi ? ingredientOrigin(library, type, ing) : undefined;
+    if (!origin) return null;
+    const look = { own: 'bg-green-50 text-green-800', public: 'bg-sky-50 text-sky-800', new: 'bg-amber-100 text-amber-900' }[origin];
+    const icon = { own: 'fa-check', public: 'fa-book', new: 'fa-plus' }[origin];
+    return (
+      <p className={`mt-1 inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold ${look}`}>
+        <i className={`fas ${icon} mr-1`} aria-hidden="true"></i>{t(`ai_origin_${origin}` as const)}
+      </p>
+    );
   };
 
   const addIngredient = (type: IngredientKind) => {
@@ -418,6 +448,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
             <label htmlFor="recipe_style" className="text-xs font-bold text-stone-400 uppercase">{t('style_label')}</label>
             <Combobox id="recipe_style" name="style" label={t('style_label')} value={recipe.style?.libraryId || ''} options={options.style}
               fallbackText={localName(recipe.style, library, lang, 'style')} placeholder={t('combo_choose_style')} onChange={v => handleLibrarySelect('style', 0, v)} />
+            {aiBadge('style', recipe.style)}
           </div>
           <div>
             <label htmlFor="batch_size" className="text-xs font-bold text-stone-400 uppercase">{t('batch_size')}</label>
@@ -492,6 +523,12 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
         </div>
 
         {/* Ingredients Sections */}
+        {fromAi && (
+          <p className="p-4 bg-stone-50 border border-stone-200 rounded-2xl text-sm text-stone-700" role="status">
+            <i className="fas fa-robot text-amber-600 mr-2" aria-hidden="true"></i>
+            {newCount === 0 ? t('ai_ingredients_known') : t('ai_ingredients_new').replace('{n}', String(newCount))}
+          </p>
+        )}
         <div>
           <div className="flex justify-between items-center mb-4"><h4 className="font-bold uppercase text-stone-900"><i className="fas fa-seedling text-amber-700"></i> {t('grains')}</h4><button onClick={() => addIngredient('fermentable')} className="text-amber-600 font-bold text-xs uppercase">+ {t('add_ingredient')}</button></div>
           <div className="space-y-3">
@@ -501,6 +538,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                   <label htmlFor={`ferm-select-${i}`} className="sr-only">{t('select_fermentable')}</label>
                   <Combobox id={`ferm-select-${i}`} name={`ferm_select_${i}`} label={t('select_fermentable')} value={f.libraryId || ''} options={options.fermentable}
                     fallbackText={localName(f, library, lang, 'fermentable')} onChange={v => handleLibrarySelect('fermentable', i, v)} />
+                  {aiBadge('fermentable', f)}
                 </div>
                 <div>
                   <label htmlFor={`ferm-type-${i}`} className="sr-only">{t('fermentable_type')}</label>
@@ -548,6 +586,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                   <label htmlFor={`hop-select-${i}`} className="sr-only">{t('select_hop')}</label>
                   <Combobox id={`hop-select-${i}`} name={`hop_select_${i}`} label={t('select_hop')} value={h.libraryId || ''} options={options.hop}
                     fallbackText={localName(h, library, lang, 'hop')} onChange={v => handleLibrarySelect('hop', i, v)} />
+                  {aiBadge('hop', h)}
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor={`hop-use-${i}`} className="sr-only">{t('hop_use')}</label>
@@ -625,6 +664,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                   <label htmlFor={`culture-select-${i}`} className="sr-only">{t('select_yeast')}</label>
                   <Combobox id={`culture-select-${i}`} name={`culture_select_${i}`} label={t('select_yeast')} value={c.libraryId || ''} options={options.culture}
                     fallbackText={localName(c, library, lang, 'culture')} className="flex-1" onChange={v => handleLibrarySelect('culture', i, v)} />
+                  {aiBadge('culture', c)}
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor={`culture-att-${i}`} className="sr-only">{t('attenuation_pct')}</label>
@@ -653,6 +693,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                   <label htmlFor={`misc-select-${i}`} className="sr-only">{t('select_misc')}</label>
                   <Combobox id={`misc-select-${i}`} name={`misc-select-${i}`} label={t('select_misc')} value={m.libraryId || ''} options={options.misc}
                     fallbackText={localName(m, library, lang, 'misc')} onChange={v => handleLibrarySelect('misc', i, v)} />
+                  {aiBadge('misc', m)}
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor={`misc-use-${i}`} className="sr-only">{t('hop_use')}</label>
@@ -669,7 +710,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
                 </div>
                 <div className="flex items-center gap-2">
                   <label htmlFor={`misc-amount-${i}`} className="sr-only">{t('amount_label')}</label>
-                  <input id={`misc-amount-${i}`} name={`misc-amount-${i}`} className="w-16 p-2 bg-white border rounded-xl text-right font-black" type="number" min="0" max="100000" value={m.amount?.value ?? 0} onChange={e => updateField('misc', i, 'amount', parseFloat(e.target.value) || 0)} />
+                  <input id={`misc-amount-${i}`} name={`misc-amount-${i}`} className="w-20 p-2 bg-white border rounded-xl text-right font-black" type="number" min="0" max="100000" value={m.amount?.value ?? 0} onChange={e => updateField('misc', i, 'amount', parseFloat(e.target.value) || 0)} />
                   <label htmlFor={`misc-unit-${i}`} className="sr-only">{t('unit_label')}</label>
                   <select id={`misc-unit-${i}`} name={`misc-unit-${i}`} className="bg-transparent text-[10px] font-black text-stone-400 uppercase outline-none" value={m.amount?.unit || 'grams'}
                     onChange={e => {

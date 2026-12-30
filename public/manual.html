@@ -504,7 +504,8 @@ details .details-body { padding: 0 16px 14px; font-size: 13.5px; }
         <div class="steps">
           <div class="step"><div><b>Open Brewery → New recipe.</b></div></div>
           <div class="step"><div><b>Describe the beer you want</b> — style, ABV, bitterness, special ingredients. For example: <code>A sessionable Belgian blond, ~5.5% ABV, spicy yeast character, 20 L batch</code>.</div></div>
-          <div class="step"><div><b>Generate.</b> The AI (Google Gemini) returns fermentables, hops, yeast, mash steps and target values.</div></div>
+          <div class="step"><div><b>Generate.</b> The AI (Google Gemini) returns malt, hops, yeast and extras such as fruit, spices and herbs. The names in your library and the public library go along, so it uses ingredients you know where they fit.</div></div>
+          <div class="step"><div><b>Check what is known.</b> Each ingredient shows whether it is in your library, comes from the public library, or is new. Known ingredients get the library's values. When you save, new and public ingredients are added to your own library; choose an existing ingredient in the list if you do not want that. Fruit does not count towards the calculated OG yet.</div></div>
           <div class="step"><div><b>Review and adjust,</b> then save. Treat the AI output as a strong first draft.</div></div>
         </div>
         <div class="callout note"><i class="fas fa-gauge"></i><div>AI requests are limited to <b>10 per day</b> per user, 100 for administrators. Every AI action counts: recipes, recipe and tasting analyses, colour estimates from a photo, reading lot and date, and translations. A request that fails does not count. <b>Settings → Preferences → Account</b> shows your use today and over the last 30 days, per function; the app admin sees the use per user and what went wrong under <b>Data</b>.</div></div>
@@ -1185,7 +1186,8 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <div class="steps">
           <div class="step"><div><b>Open Brouwerij → Nieuw recept.</b></div></div>
           <div class="step"><div><b>Beschrijf het bier</b> — stijl, alcohol, bitterheid, bijzondere ingrediënten. Bijvoorbeeld: <code>Een doordrinkbaar Belgisch blond van ±5,5 %, kruidige gist, batch van 20 L</code>.</div></div>
-          <div class="step"><div><b>Genereer.</b> De AI (Google Gemini) geeft mout, hop, gist, maischstappen en streefwaarden.</div></div>
+          <div class="step"><div><b>Genereer.</b> De AI (Google Gemini) geeft mout, hop, gist en extra's zoals fruit, kruiden en specerijen. De namen uit je bibliotheek en de publieke bibliotheek gaan mee, zodat hij waar het past ingrediënten gebruikt die je kent.</div></div>
+          <div class="step"><div><b>Kijk na wat gekend is.</b> Bij elk ingrediënt zie je of het in je bibliotheek staat, uit de publieke bibliotheek komt of nieuw is. Gekende ingrediënten krijgen de waarden uit de bibliotheek. Bij het opslaan komen nieuwe en publieke ingrediënten in je eigen bibliotheek; kies in de lijst een bestaand ingrediënt als je dat niet wilt. Fruit telt nog niet mee in de berekende OG.</div></div>
           <div class="step"><div><b>Kijk na en pas aan,</b> en bewaar. Zie het resultaat als een sterk eerste ontwerp.</div></div>
         </div>
         <div class="callout note"><i class="fas fa-gauge"></i><div>AI-aanvragen zijn beperkt tot <b>10 per dag</b> per gebruiker, 100 voor beheerders. Elke AI-actie telt mee: recepten, recept- en proefanalyses, kleurschattingen van een foto, lot en datum lezen, en vertalingen. Een aanvraag die mislukt telt niet mee. <b>Instellingen → Voorkeuren → Account</b> toont je gebruik vandaag en de laatste 30 dagen, per functie; de app-admin ziet het gebruik per gebruiker en wat fout liep onder <b>Data</b>.</div></div>
@@ -1866,7 +1868,8 @@ NEXT_PUBLIC_SITE_URL=https://your-domain</pre>
         <div class="steps">
           <div class="step"><div><b>Ouvrez Brasserie → Nouvelle recette.</b></div></div>
           <div class="step"><div><b>Décrivez la bière</b> — style, alcool, amertume, ingrédients particuliers. Par exemple : <code>Une blonde belge facile à boire d'environ 5,5 %, levure épicée, brassin de 20 L</code>.</div></div>
-          <div class="step"><div><b>Générez.</b> L'IA (Google Gemini) propose malts, houblons, levure, paliers d'empâtage et valeurs cibles.</div></div>
+          <div class="step"><div><b>Générez.</b> L'IA (Google Gemini) propose malts, houblons, levure et extras comme des fruits, des épices et des herbes. Les noms de votre bibliothèque et de la bibliothèque publique sont joints, pour utiliser si possible des ingrédients que vous connaissez.</div></div>
+          <div class="step"><div><b>Vérifiez ce qui est connu.</b> Chaque ingrédient indique s'il est dans votre bibliothèque, s'il vient de la bibliothèque publique ou s'il est nouveau. Les ingrédients connus reçoivent les valeurs de la bibliothèque. À l'enregistrement, les ingrédients nouveaux et publics sont ajoutés à votre propre bibliothèque ; choisissez un ingrédient existant dans la liste si vous ne le voulez pas. Les fruits ne comptent pas encore dans la DI calculée.</div></div>
           <div class="step"><div><b>Vérifiez et ajustez,</b> puis enregistrez. Voyez le résultat comme une solide première ébauche.</div></div>
         </div>
         <div class="callout note"><i class="fas fa-gauge"></i><div>Les demandes à l'IA sont limitées à <b>10 par jour</b> par utilisateur, 100 pour les administrateurs. Chaque action d'IA compte : recettes, analyses de recette et de dégustation, estimations de couleur d'après une photo, lecture du lot et de la date, et traductions. Une demande qui échoue ne compte pas. <b>Paramètres → Préférences → Compte</b> montre votre utilisation du jour et des 30 derniers jours, par fonction ; l'administrateur de l'app voit l'utilisation par utilisateur et ce qui a mal tourné sous <b>Données</b>.</div></div>
