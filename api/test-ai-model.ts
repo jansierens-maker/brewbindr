@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { finishAi, requireAdmin, startAi } from './_lib/aiQuota.js';
-import { errorKind, errorText, googleInfo, PHOTO_ATTEMPT_TIMEOUT_MS, logAi, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
+import { errorKind, errorText, googleInfo, TEST_TIMEOUT_MS, logAi, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
 import { findModel, isAiFunction } from './_lib/aiModels.js';
 
 // "Test" on the AI models screen (app admin only): one tiny call to a model, with the settings of
@@ -27,10 +27,10 @@ export default async function handler(req: any, res: any) {
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     // At the same time: looks the model up without using it. Fast here and slow below means that
     // the model is slow, not the connection. Its own result does not matter.
-    void ai.models.get({ model, config: { httpOptions: { timeout: PHOTO_ATTEMPT_TIMEOUT_MS } } })
+    void ai.models.get({ model, config: { httpOptions: { timeout: TEST_TIMEOUT_MS } } })
       .then(() => { connectMs = Date.now() - started; }, () => {});
-    const response = await withTimeout(PHOTO_ATTEMPT_TIMEOUT_MS, signal => withThinking(endpoint, model,
-      { responseMimeType: 'application/json', abortSignal: signal, httpOptions: { timeout: PHOTO_ATTEMPT_TIMEOUT_MS } },
+    const response = await withTimeout(TEST_TIMEOUT_MS, signal => withThinking(endpoint, model,
+      { responseMimeType: 'application/json', abortSignal: signal, httpOptions: { timeout: TEST_TIMEOUT_MS } },
       config => ai.models.generateContent({ model, contents: [{ role: 'user', parts: [{ text: 'Answer with the JSON object {"ok": true}.' }] }], config })));
     JSON.parse(response.text || '');
     const durationMs = Date.now() - started;

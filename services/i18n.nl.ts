@@ -1338,7 +1338,7 @@ const nl: Translations = {
   ai_models_cost_title: "Geschatte kosten",
   ai_models_cost_this: "Deze maand: ongeveer $ {usd} voor {n} aanvragen",
   ai_models_cost_last: "Vorige maand: ongeveer $ {usd} voor {n} aanvragen",
-  ai_models_help: "Test doet één kleine aanvraag: je ziet of de sleutel en het model werken, niet hoe goed de antwoorden zijn. Ze telt mee voor je daglimiet. De kosten zijn een schatting op basis van de tokens van geslaagde aanvragen en de lijstprijs vanaf 1 januari 2027; de factuur komt van Google.",
+  ai_models_help: "Test doet één kleine aanvraag, die bij drukte bij Google tot twee minuten kan duren: je ziet of de sleutel en het model werken, niet hoe goed de antwoorden zijn. Ze telt mee voor je daglimiet. De kosten zijn een schatting op basis van de tokens van geslaagde aanvragen en de lijstprijs vanaf 1 januari 2027; de factuur komt van Google.",
   photos_kind_tasting: "Proefnotities",
   photos_kind_label: "Etiketten",
   photos_kind_ingredient: "Ingrediënten",

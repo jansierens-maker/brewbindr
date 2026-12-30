@@ -106,9 +106,11 @@ export const withTimeout = async <R>(ms: number, call: (signal: AbortSignal) => 
 };
 
 /** Recipes and analyses: longer answers than a photo, so more time before the fallback model takes over */
-export const TEXT_ATTEMPT_TIMEOUT_MS = 40000;
+export const TEXT_ATTEMPT_TIMEOUT_MS = 60000;
 /** Streaming: the first piece of the answer must arrive within this time; after that there is no limit */
-export const STREAM_START_TIMEOUT_MS = 30000;
+export const STREAM_START_TIMEOUT_MS = 45000;
+/** The Test button: long, because it is there to measure how slow a model is; nothing takes over */
+export const TEST_TIMEOUT_MS = 120000;
 
 /** One attempt for a whole answer: the endpoint's thinking level and a time limit, also passed on to Google */
 export const timedCall = <C extends object, R>(

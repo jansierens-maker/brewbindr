@@ -122,13 +122,13 @@ describe('AI endpoints use the chosen model', () => {
     try {
       gemini.generateContent.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValueOnce({ text: '{"notes":"x"}' });
       const done = handler(request({ prompt: 'a blond' }), fakeRes());
-      await vi.advanceTimersByTimeAsync(40000);
+      await vi.advanceTimersByTimeAsync(60000);
       await done;
     } finally { vi.useRealTimers(); }
     const calls = gemini.generateContent.mock.calls.map(c => c[0]);
     expect(calls.map(c => c.model)).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     expect(calls[0].config.abortSignal.aborted).toBe(true);
-    expect(calls[0].config.httpOptions.timeout).toBe(40000);
+    expect(calls[0].config.httpOptions.timeout).toBe(60000);
   });
 
   it('hands over when a stream opens but stays silent, and never cuts off one that has started', async () => {
@@ -140,7 +140,7 @@ describe('AI endpoints use the chosen model', () => {
         .mockResolvedValueOnce((async function* () { await new Promise(() => {}); yield { text: 'never' }; })())
         .mockResolvedValueOnce((async function* () { yield { text: 'Go' }; await new Promise(r => setTimeout(r, 60000)); yield { text: 'od' }; })());
       const done = handler(request({ recipe: { name: 'Blond' }, stream: true }), res);
-      await vi.advanceTimersByTimeAsync(100000);
+      await vi.advanceTimersByTimeAsync(110000);
       await done;
     } finally { vi.useRealTimers(); }
     expect(res.chunks).toBe('{"t":"Go"}\n{"t":"od"}\n{"done":true}\n');

@@ -1338,7 +1338,7 @@ const fr: Translations = {
   ai_models_cost_title: "Coût estimé",
   ai_models_cost_this: "Ce mois-ci : environ $ {usd} pour {n} demandes",
   ai_models_cost_last: "Le mois dernier : environ $ {usd} pour {n} demandes",
-  ai_models_help: "Tester envoie une petite demande : elle montre si la clé et le modèle fonctionnent, pas la qualité des réponses, et compte dans votre limite quotidienne. Le coût est une estimation d'après les tokens des demandes réussies et le prix catalogue à partir du 1er janvier 2027 ; la facture vient de Google.",
+  ai_models_help: "Tester envoie une petite demande, qui peut prendre jusqu'à deux minutes si Google est surchargé : elle montre si la clé et le modèle fonctionnent, pas la qualité des réponses, et compte dans votre limite quotidienne. Le coût est une estimation d'après les tokens des demandes réussies et le prix catalogue à partir du 1er janvier 2027 ; la facture vient de Google.",
   photos_kind_tasting: "Notes de dégustation",
   photos_kind_label: "Étiquettes",
   photos_kind_ingredient: "Ingrédients",

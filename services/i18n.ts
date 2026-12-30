@@ -1342,7 +1342,7 @@ export const en = {
   ai_models_cost_title: "Estimated cost",
   ai_models_cost_this: "This month: about $ {usd} for {n} requests",
   ai_models_cost_last: "Last month: about $ {usd} for {n} requests",
-  ai_models_help: "Test makes one tiny request: it shows whether the key and the model work, not how good the answers are, and counts toward your daily limit. The cost is an estimate from the tokens of successful requests and the list price from 1 January 2027; the bill comes from Google.",
+  ai_models_help: "Test makes one tiny request, which can take up to two minutes when Google is busy: it shows whether the key and the model work, not how good the answers are, and counts toward your daily limit. The cost is an estimate from the tokens of successful requests and the list price from 1 January 2027; the bill comes from Google.",
   photos_kind_tasting: "Tasting notes",
   photos_kind_label: "Labels",
   photos_kind_ingredient: "Ingredients",
