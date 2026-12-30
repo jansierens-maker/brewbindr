@@ -1330,6 +1330,7 @@ const fr: Translations = {
   ai_models_test: "Tester",
   ai_models_test_ok: "Fonctionne, réponse en {s} s",
   ai_models_test_failed: "Ne fonctionne pas",
+  ai_models_test_timeout: "Pas de réponse après {s} s. La connexion fonctionne, mais le modèle est trop lent en ce moment, le plus souvent parce que Google est surchargé. Pour les vraies demandes, le repli prend le relais. Réessayez plus tard ou choisissez un autre modèle.",
   ai_models_save: "Enregistrer",
   ai_models_saved: "Enregistré. La prochaine demande à l'IA utilise ce choix.",
   ai_models_save_failed: "L'enregistrement a échoué. Réessayez plus tard.",

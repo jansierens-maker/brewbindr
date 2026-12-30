@@ -1,7 +1,7 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
-import { logAi, usageOf, withThinking } from './_lib/gemini.js';
+import { logAi, timedCall, usageOf } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
 import { parseRecipeAnswer } from './_lib/recipeAnswer.js';
 
@@ -48,7 +48,7 @@ export default async function handler(req: any, res: any) {
 
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     const geminiStart = Date.now();
-    const result = await callWithRetry(call.plan, model => withThinking('generate-recipe', model, {
+    const result = await callWithRetry(call.plan, model => timedCall('generate-recipe', model, {
       responseMimeType: "application/json",
       responseSchema: RECIPE_SCHEMA,
     }, config => ai.models.generateContent({

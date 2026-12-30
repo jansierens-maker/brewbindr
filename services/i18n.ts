@@ -1334,6 +1334,7 @@ export const en = {
   ai_models_test: "Test",
   ai_models_test_ok: "Works, answered in {s} s",
   ai_models_test_failed: "Does not work",
+  ai_models_test_timeout: "No answer after {s} s. The connection works, but the model is too slow right now, usually because Google is busy. For real requests the fallback takes over. Try again later or choose another model.",
   ai_models_save: "Save",
   ai_models_saved: "Saved. The next AI request uses this choice.",
   ai_models_save_failed: "Saving failed. Try again later.",

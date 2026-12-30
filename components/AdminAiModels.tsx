@@ -111,7 +111,9 @@ const AdminAiModels: React.FC = () => {
                   <div role="status" className="text-xs">
                     {result && result !== 'busy' && (result.ok
                       ? <p className="font-bold text-green-700">{t('ai_models_test_ok').replace('{s}', number((result.durationMs ?? 0) / 1000, 1))}</p>
-                      : <p className="font-bold text-red-600 break-words">{t('ai_models_test_failed')}{result.error ? `: ${result.error}` : ''}</p>)}
+                      : result.timedOut
+                        ? <p className="font-bold text-amber-700">{t('ai_models_test_timeout').replace('{s}', number((result.durationMs ?? 0) / 1000, 0))}</p>
+                        : <p className="font-bold text-red-600 break-words">{t('ai_models_test_failed')}{result.error ? `: ${result.error}` : ''}</p>)}
                   </div>
                   {cost !== undefined && <p className="text-xs text-stone-500 tabular-nums">{t('ai_models_cost_month').replace('{usd}', number(cost, 2))}</p>}
                 </li>

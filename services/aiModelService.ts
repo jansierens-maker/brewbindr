@@ -14,7 +14,7 @@ export interface ModelUsage {
   output_tokens: number;
 }
 
-export interface ModelTest { ok: boolean; durationMs?: number; error?: string }
+export interface ModelTest { ok: boolean; durationMs?: number; error?: string; /** The model gave no answer in time */ timedOut?: boolean }
 
 /** Every function with its stored choice, or the default */
 export const settingsFromRows = (rows: { endpoint: string; model: string; fallback_model: string | null }[]): ModelSettings =>

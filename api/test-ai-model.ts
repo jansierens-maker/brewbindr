@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { finishAi, requireAdmin, startAi } from './_lib/aiQuota.js';
-import { errorText, PHOTO_ATTEMPT_TIMEOUT_MS, logAi, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
+import { errorKind, errorText, PHOTO_ATTEMPT_TIMEOUT_MS, logAi, usageOf, withThinking, withTimeout } from './_lib/gemini.js';
 import { findModel, isAiFunction } from './_lib/aiModels.js';
 
 // "Test" on the AI models screen (app admin only): one tiny call to a model, with the settings of
@@ -38,6 +38,6 @@ export default async function handler(req: any, res: any) {
     console.error('API Error:', error);
     await finishAi(call, { ok: false, model, attempts: 1, error });
     // The app admin may see what went wrong
-    res.status(200).json({ ok: false, durationMs: Date.now() - started, error: errorText(error) });
+    res.status(200).json({ ok: false, durationMs: Date.now() - started, error: errorText(error), timedOut: errorKind(error) === 'timeout' });
   }
 }

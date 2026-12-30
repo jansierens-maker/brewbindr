@@ -1,7 +1,7 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
-import { logAi, usageOf, withThinking } from './_lib/gemini.js';
+import { logAi, timedCall, timedStream, usageOf } from './_lib/gemini.js';
 import { pipeText } from './_lib/aiStream.js';
 import { callWithRetry } from './_lib/translate.js';
 
@@ -77,8 +77,8 @@ export default async function handler(req: any, res: any) {
 
     if (stream) {
       // The answer as it is written (the app shows it piece by piece). The fallback model takes
-      // over only when the first one refuses to start, never halfway an answer.
-      const opened = await callWithRetry(call.plan, model => withThinking('analyze-recipe', model, {}, config => ai.models.generateContentStream({ model, config, contents })));
+      // over only when the first one refuses or is too slow to start, never halfway an answer.
+      const opened = await callWithRetry(call.plan, model => timedStream('analyze-recipe', model, config => ai.models.generateContentStream({ model, config, contents })));
       if (!opened.answer) return await fail(opened.error, opened.model, opened.attempts.length);
       const r = await pipeText(res, opened.answer, ERROR_MESSAGE);
       await finishAi(call, { ok: r.ok, model: opened.model, attempts: opened.attempts.length, error: r.error, usage: r.usage });
@@ -86,7 +86,7 @@ export default async function handler(req: any, res: any) {
       return;
     }
 
-    const result = await callWithRetry(call.plan, model => withThinking('analyze-recipe', model, {}, config => ai.models.generateContent({ model, config, contents })));
+    const result = await callWithRetry(call.plan, model => timedCall('analyze-recipe', model, {}, config => ai.models.generateContent({ model, config, contents })));
     if (!result.answer) return await fail(result.error, result.model, result.attempts.length);
     const usage = usageOf(result.answer);
     await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });

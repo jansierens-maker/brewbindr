@@ -94,6 +94,38 @@ export const withTimeout = async <R>(ms: number, call: (signal: AbortSignal) => 
   }
 };
 
+/** Recipes and analyses: longer answers than a photo, so more time before the fallback model takes over */
+export const TEXT_ATTEMPT_TIMEOUT_MS = 40000;
+/** Streaming: the first piece of the answer must arrive within this time; after that there is no limit */
+export const STREAM_START_TIMEOUT_MS = 30000;
+
+/** One attempt for a whole answer: the endpoint's thinking level and a time limit, also passed on to Google */
+export const timedCall = <C extends object, R>(
+  endpoint: AiEndpoint,
+  model: string,
+  config: C,
+  call: (config: C & { abortSignal: AbortSignal; httpOptions: { timeout: number } }) => Promise<R>,
+  ms = TEXT_ATTEMPT_TIMEOUT_MS,
+): Promise<R> => withTimeout(ms, signal => withThinking(endpoint, model, { ...config, abortSignal: signal, httpOptions: { timeout: ms } }, call));
+
+/**
+ * One attempt for a streamed answer: waits for its first piece, so a model that is slow to start
+ * (or fails right away) still hands over to the fallback. No limit goes to Google, because that
+ * would also cut off a long answer that is being written.
+ */
+export const timedStream = <T>(
+  endpoint: AiEndpoint,
+  model: string,
+  open: (config: { abortSignal: AbortSignal }) => Promise<AsyncIterable<T>>,
+  ms = STREAM_START_TIMEOUT_MS,
+): Promise<AsyncIterable<T>> => withTimeout(ms, async signal => {
+  const chunks = (await withThinking(endpoint, model, { abortSignal: signal }, open))[Symbol.asyncIterator]();
+  const first = await chunks.next();
+  return (async function* () {
+    for (let next = first; !next.done; next = await chunks.next()) yield next.value;
+  })();
+});
+
 export type AiErrorKind = 'timeout' | 'overloaded' | 'gemini' | 'other';
 
 /** The kind of a failed AI call, for the admin overview */

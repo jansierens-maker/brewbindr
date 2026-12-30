@@ -116,6 +116,37 @@ describe('AI endpoints use the chosen model', () => {
     expect(finished()[0]).toMatchObject({ p_status: 'ok', p_model: 'gemini-3.5-flash-lite', p_attempts: 2 });
   });
 
+  it('hands over to the fallback when a recipe takes too long', async () => {
+    const { default: handler } = await import('../../api/generate-recipe');
+    vi.useFakeTimers();
+    try {
+      gemini.generateContent.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValueOnce({ text: '{"notes":"x"}' });
+      const done = handler(request({ prompt: 'a blond' }), fakeRes());
+      await vi.advanceTimersByTimeAsync(40000);
+      await done;
+    } finally { vi.useRealTimers(); }
+    const calls = gemini.generateContent.mock.calls.map(c => c[0]);
+    expect(calls.map(c => c.model)).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(calls[0].config.abortSignal.aborted).toBe(true);
+    expect(calls[0].config.httpOptions.timeout).toBe(40000);
+  });
+
+  it('hands over when a stream opens but stays silent, and never cuts off one that has started', async () => {
+    const { default: handler } = await import('../../api/analyze-recipe');
+    vi.useFakeTimers();
+    const res = fakeRes();
+    try {
+      gemini.generateContentStream
+        .mockResolvedValueOnce((async function* () { await new Promise(() => {}); yield { text: 'never' }; })())
+        .mockResolvedValueOnce((async function* () { yield { text: 'Go' }; await new Promise(r => setTimeout(r, 60000)); yield { text: 'od' }; })());
+      const done = handler(request({ recipe: { name: 'Blond' }, stream: true }), res);
+      await vi.advanceTimersByTimeAsync(100000);
+      await done;
+    } finally { vi.useRealTimers(); }
+    expect(res.chunks).toBe('{"t":"Go"}\n{"t":"od"}\n{"done":true}\n');
+    expect(gemini.generateContentStream.mock.calls[1][0].config.abortSignal.aborted).toBe(false);
+  });
+
   it('gives a general message on an error and an unusable recipe, and does not count them', async () => {
     const { default: handler } = await import('../../api/generate-recipe');
     gemini.generateContent.mockRejectedValueOnce(new Error('{"error":{"code":400,"message":"project 1234 secret detail"}}'));
@@ -154,5 +185,9 @@ describe('AI endpoints use the chosen model', () => {
     res = fakeRes();
     await handler(request({ endpoint: 'read-lot', model: 'gemini-3.8-flash' }), res);
     expect(res.body.ok).toBe(true);
+    gemini.generateContent.mockRejectedValue(new Error('{"error":{"code":504,"message":"Deadline expired before operation could complete.","status":"DEADLINE_EXCEEDED"}}'));
+    res = fakeRes();
+    await handler(request({ endpoint: 'generate-recipe', model: 'gemini-3.8-flash' }), res);
+    expect(res.body).toMatchObject({ ok: false, timedOut: true });
   });
 });

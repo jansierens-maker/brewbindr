@@ -1330,6 +1330,7 @@ const nl: Translations = {
   ai_models_test: "Test",
   ai_models_test_ok: "Werkt, antwoord na {s} s",
   ai_models_test_failed: "Werkt niet",
+  ai_models_test_timeout: "Geen antwoord na {s} s. De verbinding werkt, maar het model is nu te traag, meestal door drukte bij Google. Bij echte aanvragen neemt de terugval over. Probeer later opnieuw of kies een ander model.",
   ai_models_save: "Bewaren",
   ai_models_saved: "Bewaard. De volgende AI-aanvraag gebruikt deze keuze.",
   ai_models_save_failed: "Bewaren is mislukt. Probeer het later opnieuw.",
