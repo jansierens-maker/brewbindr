@@ -1,8 +1,11 @@
 
 import { GoogleGenAI } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
-import { logAi, usageOf, withThinking } from './_lib/gemini.js';
+import { logAi, timedCall, timedStream, usageOf } from './_lib/gemini.js';
 import { pipeText } from './_lib/aiStream.js';
+import { callWithRetry } from './_lib/translate.js';
+
+const ERROR_MESSAGE = 'An error occurred during recipe analysis. Please try again later.';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -32,7 +35,15 @@ export default async function handler(req: any, res: any) {
   if (!call) return;
   const authMs = Date.now() - started;
 
-  const model = "gemini-3.5-flash";
+  // The details go to the log and the admin overview; the user gets a general message
+  const fail = async (error = 'Unknown error occurred', model?: string, attempts?: number) => {
+    console.error("API Error:", error);
+    logAi({ endpoint: 'analyze-recipe', ok: false, model, totalMs: Date.now() - started });
+    await finishAi(call, { ok: false, model, attempts, error });
+    if (res.headersSent) return res.end();
+    res.status(500).json({ error: ERROR_MESSAGE });
+  };
+
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -65,25 +76,23 @@ export default async function handler(req: any, res: any) {
     }];
 
     if (stream) {
-      // The answer as it is written (the app shows it piece by piece)
-      const chunks = await withThinking('analyze-recipe', {}, config => ai.models.generateContentStream({ model, config, contents }));
-      const r = await pipeText(res, chunks, 'An error occurred during recipe analysis. Please try again later.');
-      await finishAi(call, { ok: r.ok, model, attempts: 1, error: r.error });
-      logAi({ endpoint: 'analyze-recipe', ok: r.ok, model, authMs, firstMs: r.firstMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage: r.usage });
+      // The answer as it is written (the app shows it piece by piece). The fallback model takes
+      // over only when the first one refuses or is too slow to start, never halfway an answer.
+      const opened = await callWithRetry(call.plan, model => timedStream('analyze-recipe', model, config => ai.models.generateContentStream({ model, config, contents })));
+      if (!opened.answer) return await fail(opened.error, opened.model, opened.attempts.length);
+      const r = await pipeText(res, opened.answer, ERROR_MESSAGE);
+      await finishAi(call, { ok: r.ok, model: opened.model, attempts: opened.attempts.length, error: r.error, usage: r.usage });
+      logAi({ endpoint: 'analyze-recipe', ok: r.ok, model: opened.model, authMs, firstMs: r.firstMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage: r.usage });
       return;
     }
 
-    const response = await withThinking('analyze-recipe', {}, config => ai.models.generateContent({ model, config, contents }));
-    await finishAi(call, { ok: true, model, attempts: 1 });
-    logAi({ endpoint: 'analyze-recipe', ok: true, model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage: usageOf(response) });
-    res.status(200).json({ text: response.text || "" });
+    const result = await callWithRetry(call.plan, model => timedCall('analyze-recipe', model, {}, config => ai.models.generateContent({ model, config, contents })));
+    if (!result.answer) return await fail(result.error, result.model, result.attempts.length);
+    const usage = usageOf(result.answer);
+    await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });
+    logAi({ endpoint: 'analyze-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage });
+    res.status(200).json({ text: result.answer.text || "" });
   } catch (error: any) {
-    console.error("API Error:", error.message || "Unknown error occurred");
-    logAi({ endpoint: 'analyze-recipe', ok: false, totalMs: Date.now() - started });
-    await finishAi(call, { ok: false, model, attempts: 1, error: error?.message || 'Unknown error' });
-    let clientMessage = 'An error occurred during recipe analysis. Please try again later.';
-    try { const parsed = JSON.parse(error.message); if (parsed?.error?.message) clientMessage = parsed.error.message; } catch {}
-    if (res.headersSent) return res.end();
-    res.status(500).json({ error: clientMessage });
+    await fail(error?.message);
   }
 }

@@ -79,6 +79,18 @@
     "cdg1"
   ],
   "functions": {
+    "api/generate-recipe.ts": {
+      "maxDuration": 150
+    },
+    "api/analyze-recipe.ts": {
+      "maxDuration": 150
+    },
+    "api/analyze-tasting.ts": {
+      "maxDuration": 150
+    },
+    "api/test-ai-model.ts": {
+      "maxDuration": 150
+    },
     "api/translate-items.ts": {
       "maxDuration": 180
     },

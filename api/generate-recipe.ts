@@ -1,7 +1,11 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
-import { logAi, usageOf, withThinking } from './_lib/gemini.js';
+import { googleInfo, logAi, timedCall, usageOf } from './_lib/gemini.js';
+import { callWithRetry } from './_lib/translate.js';
+import { parseRecipeAnswer } from './_lib/recipeAnswer.js';
+
+const ERROR_MESSAGE = 'An error occurred during recipe generation. Please try again later.';
 
 export default async function handler(req: any, res: any) {
   if (req.method !== 'POST') {
@@ -26,7 +30,14 @@ export default async function handler(req: any, res: any) {
   if (!call) return;
   const authMs = Date.now() - started;
 
-  const model = "gemini-3.5-flash";
+  // The details go to the log and the admin overview; the user gets a general message
+  const fail = async (error = 'Unknown error occurred', model?: string, attempts?: number) => {
+    console.error("API Error:", error);
+    logAi({ endpoint: 'generate-recipe', ok: false, model, totalMs: Date.now() - started });
+    await finishAi(call, { ok: false, model, attempts, error });
+    res.status(500).json({ error: ERROR_MESSAGE });
+  };
+
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -37,7 +48,7 @@ export default async function handler(req: any, res: any) {
 
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     const geminiStart = Date.now();
-    const response = await withThinking('generate-recipe', {
+    const result = await callWithRetry(call.plan, model => timedCall('generate-recipe', model, {
       responseMimeType: "application/json",
       responseSchema: RECIPE_SCHEMA,
     }, config => ai.models.generateContent({
@@ -62,18 +73,18 @@ export default async function handler(req: any, res: any) {
         }]
       }],
       config,
-    }));
+    })));
+    if (!result.answer) return await fail(result.error, result.model, result.attempts.length);
+    // The schema asks for this shape; check it, whichever model answered
+    const recipe = parseRecipeAnswer(RECIPE_SCHEMA, result.answer.text);
+    if (!recipe) return await fail('The answer is not a usable recipe', result.model, result.attempts.length);
 
-    await finishAi(call, { ok: true, model, attempts: 1 });
-    logAi({ endpoint: 'generate-recipe', ok: true, model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage: usageOf(response) });
-    res.status(200).json(JSON.parse(response.text || '{}'));
+    const usage = usageOf(result.answer);
+    await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });
+    logAi({ endpoint: 'generate-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(result.answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
+    res.status(200).json(recipe);
   } catch (error: any) {
-    console.error("API Error:", error.message || "Unknown error occurred");
-    logAi({ endpoint: 'generate-recipe', ok: false, totalMs: Date.now() - started });
-    await finishAi(call, { ok: false, model, attempts: 1, error: error?.message || 'Unknown error' });
-    let clientMessage = 'An error occurred during recipe generation. Please try again later.';
-    try { const parsed = JSON.parse(error.message); if (parsed?.error?.message) clientMessage = parsed.error.message; } catch {}
-    res.status(500).json({ error: clientMessage });
+    await fail(error?.message);
   }
 }
 

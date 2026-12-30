@@ -1,11 +1,12 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { errorKind, errorText, type AiEndpoint } from './gemini.js';
+import { errorKind, errorText, type AiEndpoint, type TokenUsage } from './gemini.js';
+import { planFor, resolveModels, type PlanStep } from './aiModels.js';
 
 // Shared by the AI endpoints. Files under api/_lib are not exposed as routes.
 
 export const AI_LIMIT_CODE = 'AI_DAILY_LIMIT';
 
-type QuotaResult = { allowed: boolean; limit: number; call_id?: number; secret?: string } | null;
+type QuotaResult = { allowed: boolean; limit: number; call_id?: number; secret?: string; model?: string | null; fallback_model?: string | null } | null;
 
 /** A started AI request: finish it with finishAi() */
 export interface AiCall {
@@ -14,6 +15,8 @@ export interface AiCall {
   id?: number;
   secret?: string;
   started: number;
+  /** The models to try, in order: the app admin's choice for this function, else the default */
+  plan: PlanStep[];
 }
 
 export const userClient = (token: string) => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
@@ -40,9 +43,14 @@ const answerQuota = (res: any, data: QuotaResult, error?: { message: string } | 
   return true;
 };
 
-/** The database does not know start_ai_call() yet (the migration waits for approval) */
-const missingFunction = (error: { code?: string; message?: string } | null) =>
-  !!error && (error.code === 'PGRST202' || error.code === '42883' || /start_ai_call/.test(error.message || ''));
+/** The database does not know this function, or not with these parameters, yet (the migration waits for approval) */
+const missingFunction = (error: { code?: string; message?: string } | null, name: string) =>
+  !!error && (error.code === 'PGRST202' || error.code === '42883' || (error.message || '').includes(name));
+
+const startedCall = (client: SupabaseClient, endpoint: AiEndpoint, data: QuotaResult, started: number): AiCall => ({
+  client, id: data?.call_id, secret: data?.secret, started,
+  plan: planFor(endpoint, resolveModels(endpoint, data?.model, data?.fallback_model)),
+});
 
 /**
  * Counts one AI request against the daily limit and registers the call (start_ai_call).
@@ -50,7 +58,7 @@ const missingFunction = (error: { code?: string; message?: string } | null) =>
  */
 const startCall = async (client: SupabaseClient, endpoint: AiEndpoint) => {
   const started = await client.rpc('start_ai_call', { p_endpoint: endpoint });
-  if (!missingFunction(started.error)) return started as { data: QuotaResult; error: { message: string } | null };
+  if (!missingFunction(started.error, 'start_ai_call')) return started as { data: QuotaResult; error: { message: string } | null };
   return client.rpc('consume_ai_quota') as unknown as Promise<{ data: QuotaResult; error: { message: string } | null }>;
 };
 
@@ -63,7 +71,40 @@ export async function startAi(res: any, client: SupabaseClient, endpoint: AiEndp
   const started = Date.now();
   const { data, error } = await startCall(client, endpoint);
   if (!answerQuota(res, data, error)) return null;
-  return { client, id: data?.call_id, secret: data?.secret, started };
+  return startedCall(client, endpoint, data, started);
+}
+
+/**
+ * Checks the session and that the user is the app admin. Sends the error response itself
+ * (500, 401, 403, 503) and returns null; the client, acting as that user, otherwise.
+ */
+export async function requireAdmin(res: any, token: string | undefined): Promise<SupabaseClient | null> {
+  if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+    console.error('Supabase configuration missing in API handler');
+    res.status(500).json({ error: 'Internal configuration error' });
+    return null;
+  }
+  if (!token) {
+    res.status(401).json({ error: 'Authentication required' });
+    return null;
+  }
+  const client = userClient(token);
+  // Both at the same time: one Supabase round trip instead of two
+  const [auth, admin] = await Promise.all([client.auth.getUser(token), client.rpc('is_admin')]);
+  if (auth.error || !auth.data.user) {
+    res.status(401).json({ error: 'Invalid or expired session' });
+    return null;
+  }
+  if (admin.error) {
+    console.error('Admin check failed:', admin.error.message);
+    res.status(503).json({ error: 'Service is currently unavailable.' });
+    return null;
+  }
+  if (!admin.data) {
+    res.status(403).json({ error: 'Only the app admin can do this' });
+    return null;
+  }
+  return client;
 }
 
 /**
@@ -92,13 +133,15 @@ export async function authorizeAi(res: any, token: string | undefined, endpoint:
     return null;
   }
   if (!answerQuota(res, quota.data, quota.error)) return null;
-  return { client, id: quota.data?.call_id, secret: quota.data?.secret, started };
+  return startedCall(client, endpoint, quota.data, started);
 }
 
 export interface AiOutcome {
   ok: boolean;
   model?: string;
   attempts?: number;
+  /** Tokens of the answer that was used (for the cost estimate) */
+  usage?: TokenUsage;
   /** The error when the call failed (Gemini's message or a time limit); only its text is kept */
   error?: string;
 }
@@ -111,7 +154,7 @@ export async function finishAi(call: AiCall, outcome: AiOutcome): Promise<void> 
   if (call.id === undefined || !call.secret) return;
   try {
     const message = outcome.ok ? undefined : (outcome.error || 'Unknown error');
-    const { error } = await call.client.rpc('finish_ai_call', {
+    const params = {
       p_id: call.id,
       p_secret: call.secret,
       p_status: outcome.ok ? 'ok' : 'failed',
@@ -120,7 +163,13 @@ export async function finishAi(call: AiCall, outcome: AiOutcome): Promise<void> 
       p_attempts: outcome.attempts ?? null,
       p_error_kind: message ? errorKind(message) : null,
       p_error: message ? errorText(message) : null,
-    });
+    };
+    const { usage } = outcome;
+    let { error } = await call.client.rpc('finish_ai_call', usage
+      ? { ...params, p_input_tokens: usage.prompt ?? null, p_output_tokens: (usage.output ?? 0) + (usage.thoughts ?? 0) }
+      : params);
+    // A database without the token columns: record the rest
+    if (usage && missingFunction(error, 'finish_ai_call')) ({ error } = await call.client.rpc('finish_ai_call', params));
     if (error) console.error('Finishing the AI call failed:', error.message);
   } catch (e) {
     console.error('Finishing the AI call failed:', (e as Error)?.message || 'Unknown error');

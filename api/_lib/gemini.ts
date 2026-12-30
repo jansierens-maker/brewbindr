@@ -1,6 +1,7 @@
 // Shared by the AI endpoints: how long Gemini may think per task, and a log line per call.
 // Files under api/_lib are not exposed as routes.
 import { ThinkingLevel } from '@google/genai';
+import { findModel, type AiFunction } from './aiModels.js';
 
 /**
  * Without a setting, Gemini 3.5 thinks at its default (high) level, which makes every call
@@ -16,7 +17,7 @@ export const THINKING = {
   'analyze-tasting': ThinkingLevel.LOW,
 } as const;
 
-export type AiEndpoint = keyof typeof THINKING;
+export type AiEndpoint = AiFunction;
 
 /** The model refuses the thinking setting (e.g. a model without that level): worth one more try without it */
 export const isThinkingRejected = (message: string) =>
@@ -28,11 +29,14 @@ export const isThinkingRejected = (message: string) =>
  */
 export const withThinking = async <C extends object, R>(
   endpoint: AiEndpoint,
+  model: string,
   config: C,
   call: (config: C & { thinkingConfig?: { thinkingLevel: ThinkingLevel } }) => Promise<R>,
 ): Promise<R> => {
+  const wanted = THINKING[endpoint];
+  const thinkingLevel = wanted === ThinkingLevel.MINIMAL && findModel(model)?.noMinimalThinking ? ThinkingLevel.LOW : wanted;
   try {
-    return await call({ ...config, thinkingConfig: { thinkingLevel: THINKING[endpoint] } });
+    return await call({ ...config, thinkingConfig: { thinkingLevel } });
   } catch (e) {
     if (!isThinkingRejected((e as Error)?.message || '')) throw e;
     return call(config);
@@ -47,7 +51,16 @@ export const usageOf = (response: { usageMetadata?: { promptTokenCount?: number;
   return { prompt: u?.promptTokenCount, output: u?.candidatesTokenCount, thoughts: u?.thoughtsTokenCount, total: u?.totalTokenCount };
 };
 
-export interface AiLogLine {
+export interface GoogleInfo { googleMs?: number; tier?: string }
+
+/** How long Google itself says it worked on the answer, and in which service tier (response headers) */
+export const googleInfo = (response: { sdkHttpResponse?: { headers?: Record<string, string> } }): GoogleInfo => {
+  const headers = response.sdkHttpResponse?.headers;
+  const dur = /dur=(\d+)/.exec(headers?.['server-timing'] ?? '')?.[1];
+  return { googleMs: dur === undefined ? undefined : Number(dur), tier: headers?.['x-gemini-service-tier'] };
+};
+
+export interface AiLogLine extends GoogleInfo {
   endpoint: AiEndpoint;
   ok: boolean;
   model?: string;
@@ -58,6 +71,8 @@ export interface AiLogLine {
   /** Gemini, all attempts together */
   geminiMs?: number;
   totalMs: number;
+  /** Test button: a request to Google without a model at work, so only the connection and the key */
+  connectMs?: number;
   attempts?: string[];
   usage?: TokenUsage;
 }
@@ -68,15 +83,10 @@ export const logAi = (line: AiLogLine) => console.log(formatAiLog(line));
 
 /**
  * For the photo buttons: Gemini sometimes takes 40 s or more for a photo (seen 1 Dec 2026),
- * and the function stops at maxDuration without an answer. So each attempt gets a time
- * limit. Reading a label or judging a colour is simple work: the lighter, faster model goes
- * first (Jan, 1 Dec 2026), the full model only when it is slow or overloaded.
+ * and the function stops at maxDuration without an answer. So each attempt gets a time limit,
+ * after which the fallback model takes over.
  */
 export const PHOTO_ATTEMPT_TIMEOUT_MS = 25000;
-export const PHOTO_PLAN: { model: string; waitMs: number }[] = [
-  { model: 'gemini-3.5-flash-lite', waitMs: 0 },
-  { model: 'gemini-3.5-flash', waitMs: 0 },
-];
 
 /**
  * Runs one attempt with a time limit: the call gets an abort signal, and a slow call fails
@@ -94,6 +104,40 @@ export const withTimeout = async <R>(ms: number, call: (signal: AbortSignal) => 
     clearTimeout(timer);
   }
 };
+
+/** Recipes and analyses: longer answers than a photo, so more time before the fallback model takes over */
+export const TEXT_ATTEMPT_TIMEOUT_MS = 60000;
+/** Streaming: the first piece of the answer must arrive within this time; after that there is no limit */
+export const STREAM_START_TIMEOUT_MS = 45000;
+/** The Test button: long, because it is there to measure how slow a model is; nothing takes over */
+export const TEST_TIMEOUT_MS = 120000;
+
+/** One attempt for a whole answer: the endpoint's thinking level and a time limit, also passed on to Google */
+export const timedCall = <C extends object, R>(
+  endpoint: AiEndpoint,
+  model: string,
+  config: C,
+  call: (config: C & { abortSignal: AbortSignal; httpOptions: { timeout: number } }) => Promise<R>,
+  ms = TEXT_ATTEMPT_TIMEOUT_MS,
+): Promise<R> => withTimeout(ms, signal => withThinking(endpoint, model, { ...config, abortSignal: signal, httpOptions: { timeout: ms } }, call));
+
+/**
+ * One attempt for a streamed answer: waits for its first piece, so a model that is slow to start
+ * (or fails right away) still hands over to the fallback. No limit goes to Google, because that
+ * would also cut off a long answer that is being written.
+ */
+export const timedStream = <T>(
+  endpoint: AiEndpoint,
+  model: string,
+  open: (config: { abortSignal: AbortSignal }) => Promise<AsyncIterable<T>>,
+  ms = STREAM_START_TIMEOUT_MS,
+): Promise<AsyncIterable<T>> => withTimeout(ms, async signal => {
+  const chunks = (await withThinking(endpoint, model, { abortSignal: signal }, open))[Symbol.asyncIterator]();
+  const first = await chunks.next();
+  return (async function* () {
+    for (let next = first; !next.done; next = await chunks.next()) yield next.value;
+  })();
+});
 
 export type AiErrorKind = 'timeout' | 'overloaded' | 'gemini' | 'other';
 

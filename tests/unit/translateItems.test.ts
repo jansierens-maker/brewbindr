@@ -1,3 +1,4 @@
+import { DEFAULT_MODELS, planFor } from '../../api/_lib/aiModels';
 import { describe, expect, it } from 'vitest';
 import { buildPrompt, parseResult, validateInput, MAX_ITEMS } from '../../api/_lib/translate';
 
@@ -5,6 +6,8 @@ const items = [
   { id: 'm1', type: 'misc', name: 'Coriander', texts: { use_for: 'Witbier' } },
   { id: 'h1', type: 'hop', name: 'Saaz' },
 ];
+
+const PLAN = planFor('translate-items', DEFAULT_MODELS['translate-items']);
 
 describe('translation proposals (API)', () => {
   it('accepts at most 50 items with an id, type and name', () => {
@@ -41,21 +44,21 @@ describe('translation proposals (API)', () => {
 describe('calling Gemini with retries (#215)', () => {
   const noWait = async () => {};
   it('tries the model twice, then the lighter one, on an overloaded model', async () => {
-    const { callWithRetry, PRIMARY_MODEL, FALLBACK_MODEL } = await import('../../api/_lib/translate');
+    const { callWithRetry } = await import('../../api/_lib/translate');
     const seen: string[] = [];
     const busy = '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}';
-    const r = await callWithRetry(async m => { seen.push(m); if (seen.length < 3) throw new Error(busy); return { text: '{"items":[]}' }; }, noWait);
-    expect(seen).toEqual([PRIMARY_MODEL, PRIMARY_MODEL, FALLBACK_MODEL]);
-    expect(r.model).toBe(FALLBACK_MODEL);
+    const r = await callWithRetry(PLAN, async m => { seen.push(m); if (seen.length < 3) throw new Error(busy); return { text: '{"items":[]}' }; }, noWait);
+    expect(seen).toEqual(['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.5-flash-lite']);
+    expect(r.model).toBe('gemini-3.5-flash-lite');
     expect(r.attempts.map(a => a.ok)).toEqual([false, false, true]);
   });
 
   it('stops at an error that is not worth retrying, and after the last attempt', async () => {
     const { callWithRetry, clientMessage } = await import('../../api/_lib/translate');
-    const bad = await callWithRetry(async () => { throw new Error('{"error":{"code":400,"message":"Invalid argument"}}'); }, noWait);
+    const bad = await callWithRetry(PLAN, async () => { throw new Error('{"error":{"code":400,"message":"Invalid argument"}}'); }, noWait);
     expect(bad.attempts).toHaveLength(1);
     expect(clientMessage(bad.error!)).toBe('Invalid argument');
-    const slow = await callWithRetry(async () => { throw new Error('Timed out after 45 s'); }, noWait);
+    const slow = await callWithRetry(PLAN, async () => { throw new Error('Timed out after 45 s'); }, noWait);
     expect(slow.attempts).toHaveLength(3);
     expect(slow.answer).toBeUndefined();
   });

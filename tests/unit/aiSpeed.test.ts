@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThinkingLevel } from '@google/genai';
-import { THINKING, formatAiLog, isThinkingRejected, usageOf, withThinking } from '../../api/_lib/gemini';
+import { THINKING, formatAiLog, googleInfo, isThinkingRejected, usageOf, withThinking } from '../../api/_lib/gemini';
 
 const supabase = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -29,15 +29,20 @@ describe('thinking level per AI task', () => {
 
   it('sends the level along with the rest of the config', async () => {
     const call = vi.fn(async (c: object) => c);
-    const sent = await withThinking('read-lot', { responseMimeType: 'application/json' }, call);
+    const sent = await withThinking('read-lot', 'gemini-3.5-flash-lite', { responseMimeType: 'application/json' }, call);
     expect(sent).toEqual({ responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } });
     expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses the level above for a model without the lowest one', async () => {
+    const sent = await withThinking('read-lot', 'gemini-3.8-flash', {}, async c => c);
+    expect(sent).toEqual({ thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } });
   });
 
   it('tries once more without the level when the model refuses it', async () => {
     const refused = '{"error":{"code":400,"message":"Thinking level MINIMAL is not supported for this model.","status":"INVALID_ARGUMENT"}}';
     const seen: object[] = [];
-    const r = await withThinking('read-lot', { a: 1 }, async c => { seen.push(c); if (seen.length === 1) throw new Error(refused); return 'ok'; });
+    const r = await withThinking('read-lot', 'gemini-3.5-flash-lite', { a: 1 }, async c => { seen.push(c); if (seen.length === 1) throw new Error(refused); return 'ok'; });
     expect(r).toBe('ok');
     expect(seen[1]).toEqual({ a: 1 });
   });
@@ -45,9 +50,15 @@ describe('thinking level per AI task', () => {
   it('passes other errors on (retries are decided elsewhere)', async () => {
     const busy = '{"error":{"code":503,"message":"high demand","status":"UNAVAILABLE"}}';
     const call = vi.fn(async () => { throw new Error(busy); });
-    await expect(withThinking('analyze-recipe', {}, call)).rejects.toThrow('high demand');
+    await expect(withThinking('analyze-recipe', 'gemini-3.8-flash', {}, call)).rejects.toThrow('high demand');
     expect(call).toHaveBeenCalledTimes(1);
     expect(isThinkingRejected('{"error":{"code":400,"message":"Invalid argument"}}')).toBe(false);
+  });
+
+  it('reads the time and tier that Google reports', () => {
+    expect(googleInfo({ sdkHttpResponse: { headers: { 'server-timing': 'gfet4t7; dur=18650', 'x-gemini-service-tier': 'standard' } } }))
+      .toEqual({ googleMs: 18650, tier: 'standard' });
+    expect(googleInfo({})).toEqual({});
   });
 
   it('logs timings and token counts only', () => {
@@ -129,7 +140,7 @@ describe('AI calls are recorded (usage overview, #218)', () => {
     const { finishAi, userClient } = await import('../../api/_lib/aiQuota');
     supabase.rpc.mockResolvedValue({ data: true, error: null });
     const client = userClient('tok');
-    await finishAi({ client, id: 7, secret: 's', started: Date.now() }, {
+    await finishAi({ client, id: 7, secret: 's', started: Date.now(), plan: [] }, {
       ok: false, model: 'gemini-3.5-flash-lite', attempts: 2,
       error: '{"error":{"code":503,"message":"This model is currently experiencing high demand.","status":"UNAVAILABLE"}}',
     });
@@ -138,10 +149,10 @@ describe('AI calls are recorded (usage overview, #218)', () => {
       p_error_kind: 'overloaded', p_error: 'This model is currently experiencing high demand.',
     }));
     supabase.rpc.mockClear();
-    await finishAi({ client, started: Date.now() }, { ok: true });
+    await finishAi({ client, started: Date.now(), plan: [] }, { ok: true });
     expect(supabase.rpc).not.toHaveBeenCalled();
     supabase.rpc.mockRejectedValue(new Error('network'));
-    await expect(finishAi({ client, id: 8, secret: 's', started: Date.now() }, { ok: true })).resolves.toBeUndefined();
+    await expect(finishAi({ client, id: 8, secret: 's', started: Date.now(), plan: [] }, { ok: true })).resolves.toBeUndefined();
   });
 
   it('sorts errors into timeout, overloaded, Gemini error and other', async () => {
@@ -164,12 +175,12 @@ describe('photo calls: a time limit per attempt, then the lighter model', () => 
   });
 
   it('starts with the lighter model and moves on to the full one straight after a timeout', async () => {
-    const { PHOTO_PLAN } = await import('../../api/_lib/gemini');
+    const { DEFAULT_MODELS, planFor } = await import('../../api/_lib/aiModels');
     const { callWithRetry } = await import('../../api/_lib/translate');
     const seen: string[] = [];
-    const r = await callWithRetry(async m => { seen.push(m); if (seen.length === 1) throw new Error('Timed out after 25 s'); return { text: '{}' }; },
-      async () => {}, Date.now, PHOTO_PLAN);
-    expect(seen).toEqual(['gemini-3.5-flash-lite', 'gemini-3.5-flash']);
-    expect(r.model).toBe('gemini-3.5-flash');
+    const r = await callWithRetry(planFor('read-lot', DEFAULT_MODELS['read-lot']), async m => { seen.push(m); if (seen.length === 1) throw new Error('Timed out after 25 s'); return { text: '{}' }; },
+      async () => {});
+    expect(seen).toEqual(['gemini-3.5-flash-lite', 'gemini-3.8-flash']);
+    expect(r.model).toBe('gemini-3.8-flash');
   });
 });
