@@ -3,6 +3,7 @@ import { Recipe } from "../types";
 import { supabase } from "./supabaseClient";
 import { readAiText } from "./aiStream";
 import type { AiLibraryNames } from "./aiRecipe";
+import type { RecipeProposal } from "./recipeChanges";
 import { retryOnDrop, withConnectionCode } from "./aiConnection";
 
 export class GeminiService {
@@ -72,6 +73,24 @@ export class GeminiService {
     });
     this.setCache(cacheKey, data);
     return data;
+  }
+
+  /** Asks for changes to a recipe. Not kept: asking again may give another proposal. */
+  async adaptRecipe(request: { recipe: object; question: string; library: AiLibraryNames; stock?: AiLibraryNames; lang: string }): Promise<RecipeProposal> {
+    const session = await this.getAuthSession();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.access_token) {
+      headers['Authorization'] = `Bearer ${session.access_token}`;
+    }
+
+    return retryOnDrop(async (): Promise<RecipeProposal> => {
+      const response = await fetch('/api/adapt-recipe', { method: 'POST', headers, body: JSON.stringify(request) });
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw Object.assign(new Error(errorData.error || 'Failed to adapt recipe'), { code: errorData.code });
+      }
+      return await response.json();
+    });
   }
 
   /** onText gets all text so far while the answer is being written */

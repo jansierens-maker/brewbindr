@@ -19,6 +19,8 @@ import { nameKey } from '../services/duplicates';
 import { libraryOptions } from './libraryOptions';
 import { AiLibraryType, ingredientOrigin, libraryNamesForAi, linkAiRecipe } from '../services/aiRecipe';
 import { AI_CONNECTION_CODE } from '../services/aiConnection';
+import { applyProposal, recipeForAi, stockForAi } from '../services/recipeChanges';
+import RecipeProposalCard, { type OpenProposal } from './RecipeProposalCard';
 import { RecipeStage, needsNewVersion } from '../services/lifecycle';
 import { IngredientKind, newIngredient, fromLibraryItem, replaceIngredient, addIngredient as addIngredientTo } from '../services/ingredientEdit';
 
@@ -75,6 +77,12 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
   const gemini = useMemo(() => new GeminiService(), []);
+  // Adapting: only a stored recipe; a new one is generated
+  const adapting = !!recipe.id;
+  const [useStock, setUseStock] = useState(true);
+  const [proposal, setProposal] = useState<OpenProposal | null>(null);
+  /** The recipe before and after an accepted proposal: undo as long as nothing else changed */
+  const [accepted, setAccepted] = useState<{ before: Recipe; after: Recipe; badges: boolean } | null>(null);
 
   const handleAiGenerate = async () => {
     if (!prompt.trim()) return;
@@ -116,6 +124,45 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
     [recipe, equipment, mismatch?.design, preferences.abvFormula],
   );
   const showDesign = !!design && Math.abs(design.og - stats.og) >= 0.002;
+
+  const handleAiAdapt = async () => {
+    if (!prompt.trim() || isGenerating) return;
+    setIsGenerating(true);
+    setProposal(null);
+    try {
+      const answer = await gemini.adaptRecipe({
+        recipe: recipeForAi(recipe, stats), question: prompt.trim(), library: libraryNamesForAi(library), lang,
+        ...(preferences.enableStockManagement && useStock ? { stock: stockForAi(library) } : {}),
+      });
+      const applied = applyProposal(recipe, answer, library);
+      setProposal({
+        base: recipe, applied, verdict: answer.verdict, explanation: answer.explanation,
+        before: stats, after: calculateRecipeStats(applied.recipe, undefined, equipment, { abvFormula: preferences.abvFormula }),
+      });
+      setAccepted(null);
+    } catch (error: any) {
+      console.error("AI adapting failed:", error?.message);
+      alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit') : error?.code === AI_CONNECTION_CODE ? t('ai_connection_lost') : t('ai_adapt_failed'));
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const acceptProposal = () => {
+    if (!proposal || proposal.base !== recipe) return;
+    setAccepted({ before: recipe, after: proposal.applied.recipe, badges: fromAi });
+    setRecipe(proposal.applied.recipe);
+    setFromAi(true);
+    setProposal(null);
+    setPrompt('');
+  };
+
+  const undoProposal = () => {
+    if (!accepted) return;
+    setRecipe(accepted.before);
+    setFromAi(accepted.badges);
+    setAccepted(null);
+  };
 
   const handleAiAnalyze = async () => {
     setIsAnalyzing(true);
@@ -304,14 +351,19 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
       <section className="bg-gradient-to-br from-indigo-900 to-stone-900 p-8 rounded-3xl shadow-2xl border border-indigo-500/30 relative overflow-hidden group">
         <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full -mr-20 -mt-20 blur-3xl group-hover:bg-amber-500/20 transition-all duration-700"></div>
         <div className="relative z-10">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
               <div className="bg-amber-500 p-2.5 rounded-xl shadow-lg shadow-amber-500/20 animate-pulse">
                 <i className="fas fa-robot text-white text-xl"></i>
               </div>
               <div>
-                <h2 className="text-2xl font-black text-white tracking-tight uppercase">brewbindr <span className="text-amber-500">AI</span></h2>
-                <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">{t('recipe_bot_title')}</p>
+                {adapting && canEdit ? <>
+                  <h2 className="text-2xl font-black text-white tracking-tight">{t('ai_adapt_title')}</h2>
+                  <p className="text-xs font-medium text-indigo-200">{t('ai_adapt_hint')}</p>
+                </> : <>
+                  <h2 className="text-2xl font-black text-white tracking-tight uppercase">brewbindr <span className="text-amber-500">AI</span></h2>
+                  <p className="text-[10px] font-black text-indigo-300 uppercase tracking-widest">{t('recipe_bot_title')}</p>
+                </>}
               </div>
             </div>
             {recipe.id && (
@@ -326,6 +378,25 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
             )}
           </div>
 
+          {adapting ? canEdit && (
+            <form onSubmit={e => { e.preventDefault(); handleAiAdapt(); }}>
+              <label htmlFor="ai_question" className="block mb-1.5 text-sm font-bold text-indigo-100">{t('ai_adapt_label')}</label>
+              <div className="flex flex-col md:flex-row gap-4">
+                <input id="ai_question" name="ai_question" maxLength={1000} value={prompt} onChange={e => setPrompt(e.target.value)} placeholder={t('ai_adapt_placeholder')}
+                  className="flex-1 bg-white/10 border border-white/20 rounded-2xl px-6 py-4 text-white font-medium placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-amber-500/50 transition-all" />
+                <button type="submit" disabled={isGenerating || !prompt.trim()}
+                  className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-900 px-8 py-4 rounded-2xl font-black transition-all flex items-center justify-center gap-3 min-w-[200px]">
+                  <i className={`fas ${isGenerating ? 'fa-circle-notch fa-spin' : 'fa-magic'}`} aria-hidden="true"></i> {t(isGenerating ? 'ai_adapt_busy' : 'ai_adapt_btn')}
+                </button>
+              </div>
+              {preferences.enableStockManagement && (
+                <label htmlFor="ai_use_stock" className="mt-4 inline-flex items-center gap-2.5 text-sm font-medium text-white cursor-pointer">
+                  <input id="ai_use_stock" name="ai_use_stock" type="checkbox" checked={useStock} onChange={e => setUseStock(e.target.checked)} className="w-5 h-5 accent-amber-500" />
+                  {t('ai_adapt_stock')}
+                </label>
+              )}
+            </form>
+          ) : (
           <div className="flex flex-col md:flex-row gap-4">
             <input 
               aria-label={t('ai_prompt_label')}
@@ -344,6 +415,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
               {isGenerating ? <><i className="fas fa-circle-notch fa-spin" aria-hidden="true"></i> {t('generating_recipe')}</> : <><i className="fas fa-magic" aria-hidden="true"></i> {t('generate_recipe')}</>}
             </button>
           </div>
+          )}
 
           {aiAnalysis && (
             <div className="mt-8 bg-white/5 border border-white/10 rounded-2xl p-6 text-white animate-in slide-in-from-top-4 duration-500">
@@ -358,6 +430,16 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
           )}
         </div>
       </section>
+
+      {proposal && (
+        <RecipeProposalCard proposal={proposal} outdated={proposal.base !== recipe} library={library} onAccept={acceptProposal} onDiscard={() => setProposal(null)} />
+      )}
+      {accepted && accepted.after === recipe && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 rounded-2xl bg-green-50 border border-green-200 text-sm font-medium text-green-900">
+          <span><i className="fas fa-check mr-2" aria-hidden="true"></i>{t('ai_adapt_accepted')}</span>
+          <button type="button" onClick={undoProposal} className="px-4 py-2 rounded-xl bg-white border border-green-300 font-bold hover:bg-green-100"><i className="fas fa-rotate-left mr-2" aria-hidden="true"></i>{t('ai_adapt_undo')}</button>
+        </div>
+      )}
 
       {/* Target Stats Section */}
       <section className="bg-stone-900 text-white p-8 rounded-3xl shadow-xl grid grid-cols-2 lg:grid-cols-4 gap-8 sticky top-24 z-40 border border-stone-800">
