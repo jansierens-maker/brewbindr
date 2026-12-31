@@ -46,8 +46,8 @@ export class GeminiService {
 
   /** library: the names the AI may pick from, so the recipe uses ingredients the user knows */
   async generateRecipe(prompt: string, library?: AiLibraryNames): Promise<Recipe> {
-    // 'recipe2': answers from before the library names had no fruit or spices
-    const cacheKey = `recipe2_${this.getCacheKey({ prompt, library })}`;
+    // Counted up when older answers may not be used again ('recipe3': some had no amounts)
+    const cacheKey = `recipe3_${this.getCacheKey({ prompt, library })}`;
     const cached = this.getCache(cacheKey);
     if (cached) return cached;
 

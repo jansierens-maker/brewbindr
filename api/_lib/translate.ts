@@ -133,7 +133,7 @@ export interface Attempt {
 
 /** Worth another try: overloaded, internal error, time limit, or a model that is gone (the fallback may work). Not: bad request, quota, safety. */
 export const isRetryable = (message: string) =>
-  /\b(503|500|504|404)\b|NOT_FOUND|UNAVAILABLE|high demand|overloaded|INTERNAL|DEADLINE|timed? ?out|abort/i.test(message);
+  /\b(503|500|504|404)\b|NOT_FOUND|UNAVAILABLE|high demand|overloaded|INTERNAL|DEADLINE|timed? ?out|abort|INCOMPLETE/i.test(message);
 
 export interface GeminiAnswer {
   text?: string;

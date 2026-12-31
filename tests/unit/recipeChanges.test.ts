@@ -43,6 +43,11 @@ describe('applying an AI proposal', () => {
     expect(hop.alpha_acid).toEqual({ value: 11 });
     expect(hop.amount.value).toBe(15);
   });
+  it('a full answer with the same values, or the item under a slightly different name, changes nothing', () => {
+    const a = apply([{ action: 'change', kind: 'hop', index: 0, name: 'Citra Hops', amount: 15, unit: 'grams', use: 'boil', time: 60, alpha_acid: 14 },
+      { action: 'change', kind: 'fermentable', index: 0, name: 'Pale', amount: 4.5, unit: 'kilograms', use: 'none', time: 0 }]);
+    expect(hasChanges(a)).toBe(false);
+  });
   it('moving a hop to dry hopping counts in days', () => {
     expect(apply([{ action: 'change', kind: 'hop', index: 0, use: 'dry_hop' }]).recipe.ingredients.hops[0].time).toEqual({ unit: 'days', value: 3 });
   });

@@ -3,7 +3,7 @@ import { GoogleGenAI, Type } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
 import { googleInfo, logAi, timedCall, usageOf } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
-import { parseRecipeAnswer } from './_lib/recipeAnswer.js';
+import { recipeProblem, usableAnswer } from './_lib/recipeAnswer.js';
 import { libraryText } from './_lib/libraryNames.js';
 
 const ERROR_MESSAGE = 'An error occurred during recipe generation. Please try again later.';
@@ -54,7 +54,7 @@ export default async function handler(req: any, res: any) {
 
     const ai = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
     const geminiStart = Date.now();
-    const result = await callWithRetry(call.plan, model => timedCall('generate-recipe', model, {
+    const result = await callWithRetry(call.plan, async model => usableAnswer(RECIPE_SCHEMA, await timedCall('generate-recipe', model, {
       responseMimeType: "application/json",
       responseSchema: RECIPE_SCHEMA,
     }, config => ai.models.generateContent({
@@ -85,15 +85,13 @@ ${names}
         }]
       }],
       config,
-    })));
+    })), recipeProblem));
     if (!result.answer) return await fail(result.error, result.model, result.attempts.length);
-    // The schema asks for this shape; check it, whichever model answered
-    const recipe = parseRecipeAnswer(RECIPE_SCHEMA, result.answer.text);
-    if (!recipe) return await fail('The answer is not a usable recipe', result.model, result.attempts.length);
+    const { answer, data: recipe } = result.answer;
 
-    const usage = usageOf(result.answer);
+    const usage = usageOf(answer);
     await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });
-    logAi({ endpoint: 'generate-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(result.answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
+    logAi({ endpoint: 'generate-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
     res.status(200).json(recipe);
   } catch (error: any) {
     await fail(error?.message);
@@ -135,7 +133,8 @@ const RECIPE_SCHEMA = {
               type: { type: Type.STRING },
               amount: {
                 type: Type.OBJECT,
-                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } }
+                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } },
+                required: ["unit", "value"]
               },
               yield: {
                 type: Type.OBJECT,
@@ -146,8 +145,10 @@ const RECIPE_SCHEMA = {
                   }
                 }
               },
-              color: { type: Type.OBJECT, properties: { value: { type: Type.NUMBER } } }
-            }
+              color: { type: Type.OBJECT, properties: { value: { type: Type.NUMBER } }, required: ["value"] }
+            },
+            // Without 'required' the model sometimes leaves the amounts out
+            required: ["name", "type", "amount", "color"]
           }
         },
         hops: {
@@ -159,17 +160,21 @@ const RECIPE_SCHEMA = {
               use: { type: Type.STRING, enum: ["boil", "dry_hop", "mash", "first_wort", "whirlpool"] },
               amount: {
                 type: Type.OBJECT,
-                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } }
+                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } },
+                required: ["unit", "value"]
               },
               alpha_acid: {
                 type: Type.OBJECT,
-                properties: { value: { type: Type.NUMBER } }
+                properties: { value: { type: Type.NUMBER } },
+                required: ["value"]
               },
               time: {
                 type: Type.OBJECT,
-                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } }
+                properties: { unit: { type: Type.STRING }, value: { type: Type.NUMBER } },
+                required: ["unit", "value"]
               }
-            }
+            },
+            required: ["name", "use", "amount", "alpha_acid", "time"]
           }
         },
         cultures: {
@@ -181,7 +186,8 @@ const RECIPE_SCHEMA = {
               type: { type: Type.STRING, enum: ["ale", "lager", "wheat", "wine", "champagne"] },
               form: { type: Type.STRING, enum: ["liquid", "dry"] },
               attenuation: { type: Type.NUMBER }
-            }
+            },
+            required: ["name", "type", "form", "attenuation"]
           }
         },
         // Fruit, spices, herbs, finings …
@@ -195,14 +201,16 @@ const RECIPE_SCHEMA = {
               use: { type: Type.STRING, enum: ["mash", "boil", "primary", "secondary", "bottling"] },
               amount: {
                 type: Type.OBJECT,
-                properties: { unit: { type: Type.STRING, enum: ["grams", "ml", "items"] }, value: { type: Type.NUMBER } }
+                properties: { unit: { type: Type.STRING, enum: ["grams", "ml", "items"] }, value: { type: Type.NUMBER } },
+                required: ["unit", "value"]
               },
               time: {
                 type: Type.OBJECT,
-                properties: { unit: { type: Type.STRING, enum: ["minutes", "days"] }, value: { type: Type.NUMBER } }
+                properties: { unit: { type: Type.STRING, enum: ["minutes", "days"] }, value: { type: Type.NUMBER } },
+                required: ["unit", "value"]
               }
             },
-            required: ["name"]
+            required: ["name", "type", "use", "amount", "time"]
           }
         }
       },

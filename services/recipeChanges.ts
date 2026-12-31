@@ -1,5 +1,5 @@
 import type { Culture, Fermentable, Hop, LibraryIngredient, Misc, Recipe } from '../types';
-import { linkAiRecipe, MAX_LIBRARY_NAME_LENGTH, MAX_LIBRARY_NAMES, type AiLibraryNames, AI_LIBRARY_TYPES } from './aiRecipe';
+import { linkAiRecipe, matchLibrary, MAX_LIBRARY_NAME_LENGTH, MAX_LIBRARY_NAMES, type AiLibraryNames, AI_LIBRARY_TYPES } from './aiRecipe';
 import { nameKey } from './duplicates';
 import type { IngredientKind } from './ingredientEdit';
 
@@ -129,18 +129,22 @@ const link = (kind: IngredientKind, ing: Ingredient, library: LibraryIngredient[
 };
 
 /** Any ingredient's fields: which ones there are depends on the kind */
-interface LooseIngredient { name?: string; use?: string; amount?: { unit: string; value: number }; time?: { unit: string; value: number } }
+interface LooseIngredient { name?: string; libraryId?: string; use?: string; amount?: { unit: string; value: number }; time?: { unit: string; value: number } }
 
 /** The ingredient after a change; another name makes it another ingredient, without the old one's values. */
 const changed = (kind: IngredientKind, before: Ingredient | undefined, c: AiChange, library: LibraryIngredient[]): Ingredient => {
   const old = (before ?? {}) as LooseIngredient;
-  const name = c.name?.trim().slice(0, 100) || old.name || '';
-  const other = nameKey(name) !== nameKey(old.name);
+  const given = c.name?.trim().slice(0, 100) || old.name || '';
+  // "Citra" for "Citra Hops" is the same library item, not another hop
+  const same = !!before && (nameKey(given) === nameKey(old.name) || (!!old.libraryId && matchLibrary(library, kind, given)?.id === old.libraryId));
+  const other = !same;
+  const name = same ? old.name : given;
 
   const next: Record<string, unknown> = { ...old, name };
   if (other) for (const key of ['libraryId', 'alpha_acid', 'color', 'yield', 'attenuation']) delete next[key];
 
-  const amount = within(c.amount, 0, 100000);
+  // 0 means that the AI gave none
+  const amount = c.amount ? within(c.amount, 0, 100000) : undefined;
   if (kind !== 'culture' || old.amount || amount !== undefined) {
     const unit = c.unit && UNITS[kind].includes(c.unit) ? c.unit : old.amount?.unit ?? UNITS[kind][0];
     // A unit without an amount would change what the number means

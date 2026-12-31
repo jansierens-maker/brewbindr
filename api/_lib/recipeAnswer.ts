@@ -13,7 +13,8 @@ const MAX_TEXT = 5000;
 
 /**
  * Keeps only what the schema describes: unknown fields, wrong types and values outside an enum
- * are dropped. An object without one of its required fields is undefined as a whole.
+ * are dropped. An object without one of its required fields is undefined as a whole, and so is a
+ * list with such an object: a recipe that silently misses an ingredient is worse than no recipe.
  */
 export const cleanBySchema = (schema: Schema, value: unknown): unknown => {
   switch (schema.type) {
@@ -26,10 +27,12 @@ export const cleanBySchema = (schema: Schema, value: unknown): unknown => {
       }
       return (schema.required ?? []).every(key => key in out) ? out : undefined;
     }
-    case 'ARRAY':
-      return Array.isArray(value)
-        ? value.slice(0, MAX_ITEMS).map(v => cleanBySchema(schema.items!, v)).filter(v => v !== undefined)
-        : undefined;
+    case 'ARRAY': {
+      if (!Array.isArray(value)) return undefined;
+      const items = value.slice(0, MAX_ITEMS).map(v => ({ v, clean: cleanBySchema(schema.items!, v) }));
+      if (items.some(i => i.clean === undefined && i.v && typeof i.v === 'object')) return undefined;
+      return items.map(i => i.clean).filter(c => c !== undefined);
+    }
     case 'NUMBER':
       return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
     default:
@@ -43,4 +46,25 @@ export const parseRecipeAnswer = (schema: Schema, text: string | undefined): Rec
   let raw: unknown;
   try { raw = JSON.parse(text || ''); } catch { return null; }
   return (cleanBySchema(schema, raw) as Record<string, unknown> | undefined) ?? null;
+};
+
+/**
+ * An attempt whose answer can be used, or an error that lets the next model try. `problem` says what
+ * is missing (field names only: it ends up in the log).
+ */
+export const usableAnswer = <T extends { text?: string }>(schema: Schema, answer: T, problem: (data: any) => string | undefined): { answer: T; data: Record<string, unknown> } => {
+  const data = parseRecipeAnswer(schema, answer.text);
+  const missing = data ? problem(data) : 'a required field';
+  if (!data || missing) throw new Error(`INCOMPLETE answer: ${missing}`);
+  return { answer, data };
+};
+
+type Amounts = { amount?: { value?: number } }[] | undefined;
+
+/** Why a generated recipe cannot be used: without amounts every value would be zero */
+export const recipeProblem = (recipe: { ingredients: Record<string, Amounts> }): string | undefined => {
+  const { fermentables, hops, miscellaneous } = recipe.ingredients;
+  if (!fermentables?.length) return 'no fermentables';
+  const empty = Object.entries({ fermentables, hops, miscellaneous }).find(([, list]) => list?.some(i => !((i.amount?.value ?? 0) > 0)));
+  return empty && `${empty[0]} without amount`;
 };

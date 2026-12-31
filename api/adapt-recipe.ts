@@ -3,8 +3,8 @@ import { GoogleGenAI } from "@google/genai";
 import { authorizeAi, finishAi } from './_lib/aiQuota.js';
 import { googleInfo, logAi, timedCall, usageOf } from './_lib/gemini.js';
 import { callWithRetry } from './_lib/translate.js';
-import { parseRecipeAnswer } from './_lib/recipeAnswer.js';
-import { ADAPT_SCHEMA, LANGUAGES, MAX_QUESTION, MAX_RECIPE, adaptPrompt } from './_lib/adaptRecipe.js';
+import { usableAnswer } from './_lib/recipeAnswer.js';
+import { ADAPT_SCHEMA, proposalProblem, LANGUAGES, MAX_QUESTION, MAX_RECIPE, adaptPrompt } from './_lib/adaptRecipe.js';
 import { libraryText } from './_lib/libraryNames.js';
 
 const ERROR_MESSAGE = 'An error occurred while adapting the recipe. Please try again later.';
@@ -61,18 +61,16 @@ export default async function handler(req: any, res: any) {
       role: 'user',
       parts: [{ text: adaptPrompt({ recipe: recipeText, question, language: typeof lang === 'string' && Object.hasOwn(LANGUAGES, lang) ? LANGUAGES[lang] : LANGUAGES.en, library: names, stock: inStock }) }],
     }];
-    const result = await callWithRetry(call.plan, model => timedCall('adapt-recipe', model, {
+    const result = await callWithRetry(call.plan, async model => usableAnswer(ADAPT_SCHEMA, await timedCall('adapt-recipe', model, {
       responseMimeType: "application/json",
       responseSchema: ADAPT_SCHEMA,
-    }, config => ai.models.generateContent({ model, contents, config })));
+    }, config => ai.models.generateContent({ model, contents, config })), data => proposalProblem(data, recipe)));
     if (!result.answer) return await fail(result.error, result.model, result.attempts.length);
-    // The schema asks for this shape; check it, whichever model answered
-    const proposal = parseRecipeAnswer(ADAPT_SCHEMA, result.answer.text);
-    if (!proposal) return await fail('The answer is not a usable proposal', result.model, result.attempts.length);
+    const { answer, data: proposal } = result.answer;
 
-    const usage = usageOf(result.answer);
+    const usage = usageOf(answer);
     await finishAi(call, { ok: true, model: result.model, attempts: result.attempts.length, usage });
-    logAi({ endpoint: 'adapt-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(result.answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
+    logAi({ endpoint: 'adapt-recipe', ok: true, model: result.model, authMs, geminiMs: Date.now() - geminiStart, totalMs: Date.now() - started, usage, ...googleInfo(answer), attempts: result.attempts.map(a => `${a.model}:${a.ok ? 'ok' : 'fail'}:${a.durationMs}ms`) });
     res.status(200).json(proposal);
   } catch (error: any) {
     await fail(error?.message);
