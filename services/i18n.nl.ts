@@ -437,6 +437,7 @@ const nl: Translations = {
   recipe_in_use_elsewhere: "Dit recept kan niet verwijderd worden: {brews} brouwsel(s) of proefnotitie(s) van andere brouwerijen gebruiken het.",
   delete_failed: "Verwijderen mislukt",
   ai_daily_limit: "Je hebt je daglimiet voor AI-aanvragen bereikt. Probeer het morgen opnieuw.",
+  ai_connection_lost: "De verbinding viel weg terwijl de AI bezig was. Je vraag staat er nog: probeer opnieuw en laat BrewBindr op het scherm staan tot het antwoord er is.",
   delete_btn: "Verwijderen",
   delete_ingredient: "Verwijder ingrediënt",
   save_btn: "Opslaan",

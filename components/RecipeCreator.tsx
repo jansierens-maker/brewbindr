@@ -18,6 +18,7 @@ import Combobox from './Combobox';
 import { nameKey } from '../services/duplicates';
 import { libraryOptions } from './libraryOptions';
 import { AiLibraryType, ingredientOrigin, libraryNamesForAi, linkAiRecipe } from '../services/aiRecipe';
+import { AI_CONNECTION_CODE } from '../services/aiConnection';
 import { RecipeStage, needsNewVersion } from '../services/lifecycle';
 import { IngredientKind, newIngredient, fromLibraryItem, replaceIngredient, addIngredient as addIngredientTo } from '../services/ingredientEdit';
 
@@ -90,8 +91,8 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
         setPrompt('');
       }
     } catch (error: any) {
-      console.error("AI Generation failed:", error);
-      alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit' as any) : (error?.message || "Failed to generate recipe. Please try again later."));
+      console.error("AI Generation failed:", error?.message);
+      alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit') : error?.code === AI_CONNECTION_CODE ? t('ai_connection_lost') : (error?.message || "Failed to generate recipe. Please try again later."));
     } finally {
       setIsGenerating(false);
     }
@@ -125,7 +126,7 @@ const RecipeCreator: React.FC<RecipeCreatorProps> = ({ onSave, onSubmitToPublic,
     } catch (error: any) {
       console.error("AI Analysis failed:", error?.message);
       setAiAnalysis(null); // a cut-off answer is not kept
-      alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit' as any) : (error?.message || "Failed to analyze recipe. Please try again later."));
+      alert(error?.code === 'AI_DAILY_LIMIT' ? t('ai_daily_limit') : error?.code === AI_CONNECTION_CODE ? t('ai_connection_lost') : (error?.message || "Failed to analyze recipe. Please try again later."));
     } finally {
       setIsAnalyzing(false);
     }

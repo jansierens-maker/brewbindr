@@ -437,6 +437,7 @@ const fr: Translations = {
   recipe_in_use_elsewhere: "Impossible de supprimer cette recette : {brews} brassin(s) ou note(s) d'autres brasseries l'utilisent.",
   delete_failed: "Échec de la suppression",
   ai_daily_limit: "Vous avez atteint votre limite quotidienne de requêtes IA. Réessayez demain.",
+  ai_connection_lost: "La connexion a été perdue pendant que l'IA travaillait. Votre demande est toujours là : réessayez et gardez BrewBindr à l'écran jusqu'à la réponse.",
   delete_btn: "Supprimer",
   delete_ingredient: "Supprimer l'ingrédient",
   save_btn: "Sauvegarder",

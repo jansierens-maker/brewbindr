@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { BrewLogEntry, Photo, PhotoColourEstimate, Recipe, TastingNote } from '../types';
+import { AI_CONNECTION_CODE } from '../services/aiConnection';
 import { GeminiService } from '../services/geminiService';
 import { useTranslation } from '../App';
 import { ageAtTasting, ageLabel, formatDate } from '../services/tasting';
@@ -163,7 +164,8 @@ const TastingNotes: React.FC<TastingNotesProps> = ({ recipe, brewLog, batchNumbe
       console.error(error?.message);
       // A cut-off answer is not kept
       setNote(prev => ({ ...prev, ai_feedback: before }));
-      if (error?.code === 'AI_DAILY_LIMIT') alert(t('ai_daily_limit' as any));
+      if (error?.code === 'AI_DAILY_LIMIT') alert(t('ai_daily_limit'));
+      else if (error?.code === AI_CONNECTION_CODE) alert(t('ai_connection_lost'));
     } finally {
       setAnalyzing(false);
     }

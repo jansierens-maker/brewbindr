@@ -441,6 +441,7 @@ export const en = {
   recipe_in_use_elsewhere: "This recipe can't be deleted: {brews} brew(s) or tasting note(s) of other breweries use it.",
   delete_failed: "Delete failed",
   ai_daily_limit: "You have reached your daily limit for AI requests. Try again tomorrow.",
+  ai_connection_lost: "The connection was lost while the AI was working. Your question is still there: try again, and keep BrewBindr on the screen until the answer is in.",
   delete_btn: "Delete",
   delete_ingredient: "Delete Ingredient",
   save_btn: "Save",
