@@ -82,6 +82,9 @@
     "api/generate-recipe.ts": {
       "maxDuration": 150
     },
+    "api/adapt-recipe.ts": {
+      "maxDuration": 150
+    },
     "api/analyze-recipe.ts": {
       "maxDuration": 150
     },

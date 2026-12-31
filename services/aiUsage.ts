@@ -1,12 +1,13 @@
 // AI usage: shapes the database answers (my_ai_usage, ai_usage_overview, ai_problems) for the screens.
 import { supabase } from './supabaseClient';
 
-export const AI_ENDPOINTS = ['generate-recipe', 'analyze-recipe', 'analyze-tasting', 'estimate-colour', 'read-lot', 'translate-items'] as const;
+export const AI_ENDPOINTS = ['generate-recipe', 'adapt-recipe', 'analyze-recipe', 'analyze-tasting', 'estimate-colour', 'read-lot', 'translate-items'] as const;
 export type AiEndpointName = typeof AI_ENDPOINTS[number];
 
 /** Translation key per AI function */
 export const AI_ENDPOINT_LABEL: Record<AiEndpointName, string> = {
   'generate-recipe': 'ai_fn_generate_recipe',
+  'adapt-recipe': 'ai_fn_adapt_recipe',
   'analyze-recipe': 'ai_fn_analyze_recipe',
   'analyze-tasting': 'ai_fn_analyze_tasting',
   'estimate-colour': 'ai_fn_estimate_colour',
@@ -16,6 +17,7 @@ export const AI_ENDPOINT_LABEL: Record<AiEndpointName, string> = {
 
 export const AI_ENDPOINT_COLOUR: Record<AiEndpointName, string> = {
   'generate-recipe': 'var(--color-accent)',
+  'adapt-recipe': 'var(--color-text)',
   'analyze-recipe': 'var(--color-accent-dark)',
   'analyze-tasting': 'var(--color-purple)',
   'estimate-colour': 'var(--color-blue)',

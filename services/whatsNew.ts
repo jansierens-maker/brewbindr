@@ -4,7 +4,7 @@ import type { Release } from '../data/releases';
  * Id of the newest release in data/releases.ts. Kept here, in the main bundle, so the app can
  * tell whether there is news without loading the release notes (a unit test keeps both in step).
  */
-export const LATEST_RELEASE_ID = '2026-12-01';
+export const LATEST_RELEASE_ID = '2026-12-31';
 
 /** True when a signed-in user has not yet seen the newest release */
 export const hasUnseenRelease = (lastSeen: string | undefined): boolean =>

@@ -5,7 +5,7 @@
 // back to the defaults below when a stored choice is not in it (any more). Adding a model means
 // testing it for the functions it is listed for.
 
-export const AI_FUNCTIONS = ['generate-recipe', 'analyze-recipe', 'analyze-tasting', 'estimate-colour', 'read-lot', 'translate-items'] as const;
+export const AI_FUNCTIONS = ['generate-recipe', 'adapt-recipe', 'analyze-recipe', 'analyze-tasting', 'estimate-colour', 'read-lot', 'translate-items'] as const;
 export type AiFunction = typeof AI_FUNCTIONS[number];
 
 export interface AiModel {
@@ -37,6 +37,7 @@ const LIGHT: ModelChoice = { model: 'gemini-3.5-flash-lite', fallback: 'gemini-3
 
 export const DEFAULT_MODELS: Record<AiFunction, ModelChoice> = {
   'generate-recipe': FULL,
+  'adapt-recipe': FULL,
   'analyze-recipe': FULL,
   'analyze-tasting': FULL,
   'estimate-colour': LIGHT,

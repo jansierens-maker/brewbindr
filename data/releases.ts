@@ -26,6 +26,30 @@ export interface Release {
  */
 export const RELEASES: Release[] = [
   {
+    id: '2026-12-31',
+    date: '2026-12-31',
+    items: [
+      {
+        icon: 'fa-wand-magic-sparkles',
+        title: { en: 'Adapt a recipe with AI', nl: 'Een recept aanpassen met AI', fr: "Adapter une recette avec l'IA" },
+        body: {
+          en: 'Open a recipe and ask what you want to change, such as "Can this be done with one hop variety?". You see the changes and the values before and after, and accept or discard them.',
+          nl: 'Open een recept en vraag wat je wilt veranderen, bijvoorbeeld "Kan dit met één hopsoort?". Je ziet de wijzigingen en de waarden voor en na, en neemt ze over of verwerpt ze.',
+          fr: 'Ouvrez une recette et demandez ce que vous voulez changer, par exemple « Est-ce possible avec une seule variété de houblon ? ». Vous voyez les modifications et les valeurs avant et après, puis vous les appliquez ou les rejetez.',
+        },
+      },
+      {
+        icon: 'fa-book',
+        title: { en: 'AI recipes know your library', nl: 'AI-recepten kennen je bibliotheek', fr: "Les recettes de l'IA connaissent votre bibliothèque" },
+        body: {
+          en: 'A generated recipe uses ingredients from your library where they fit and lists fruit and spices as ingredients. Each ingredient shows whether it is known or new.',
+          nl: 'Een gegenereerd recept gebruikt waar het past ingrediënten uit je bibliotheek, en zet fruit en kruiden bij de ingrediënten. Bij elk ingrediënt zie je of het gekend of nieuw is.',
+          fr: "Une recette générée utilise si possible des ingrédients de votre bibliothèque et ajoute les fruits et les épices aux ingrédients. Chaque ingrédient indique s'il est connu ou nouveau.",
+        },
+      },
+    ],
+  },
+  {
     id: '2026-12-01',
     date: '2026-12-01',
     items: [

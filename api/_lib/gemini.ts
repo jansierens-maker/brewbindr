@@ -13,6 +13,7 @@ export const THINKING = {
   'estimate-colour': ThinkingLevel.MINIMAL,
   'translate-items': ThinkingLevel.MINIMAL,
   'generate-recipe': ThinkingLevel.LOW,
+  'adapt-recipe': ThinkingLevel.LOW,
   'analyze-recipe': ThinkingLevel.LOW,
   'analyze-tasting': ThinkingLevel.LOW,
 } as const;
