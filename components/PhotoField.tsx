@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Photo, PhotoColourEstimate, PhotoTargetType } from '../types';
+import { Photo, PhotoColourEstimate } from '../types';
 import { useTranslation } from '../App';
 import { PhotoError, PreparedPhoto, preparePhoto, photoService } from '../services/photoService';
 import { ACCEPTED_IMAGE, diffPhotos, formatBytes, PhotoChangeSet } from '../services/photos';
